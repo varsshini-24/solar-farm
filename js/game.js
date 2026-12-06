@@ -615,6 +615,7 @@
       // Cancel pending move cleanly
       state.movingItem = null;
     }
+    state.tapFeedback = null;
     state.tool = toolName;
     updateUI();
   }
@@ -627,7 +628,7 @@
     };
   }
 
-  function setTapFeedback(col, row, previewType, check, outOfBudget) {
+  function setTapFeedback(col, row, previewType, check, outOfBudget, placed) {
     state.tapFeedback = {
       col: col,
       row: row,
@@ -636,8 +637,9 @@
       connected: check ? !!check.connected : false,
       expectedKw: check && typeof check.expectedKw === "number" ? check.expectedKw : 0,
       outOfBudget: !!outOfBudget,
+      placed: !!placed,
       reason: check ? check.reason : "",
-      until: state.animTime + 0.75
+      until: state.animTime + 0.85
     };
   }
 
@@ -661,33 +663,33 @@
 
     if (state.tool === "panel") {
       if (state.remaining.panels <= 0) {
-        setActionFeedback("Cannot place panel: 0 left in budget.", "warning");
-        if (isTouch) setTapFeedback(col, row, "panel", { ok: false, reason: "0 left in budget" }, true);
+        setActionFeedback("Cannot place panel: No panels left.", "warning");
+        if (isTouch) setTapFeedback(col, row, "panel", { ok: false, reason: "No panels left" }, true, false);
         updateUI();
         return;
       }
       const check = validatePlacement(col, row, "panel", null);
       if (!check.ok) {
         setActionFeedback("Cannot place panel: " + check.reason + ".", "shortage");
-        if (isTouch) setTapFeedback(col, row, "panel", check, false);
+        if (isTouch) setTapFeedback(col, row, "panel", check, false, false);
         updateUI();
         return;
       }
       placeEquipmentDirect("panel", col, row, 0);
       state.remaining.panels -= 1;
       setActionFeedback("Placed solar panel (" + check.reason + ").", "info");
-      if (isTouch) setTapFeedback(col, row, "panel", check, false);
+      if (isTouch) setTapFeedback(col, row, "panel", check, false, true);
     } else if (state.tool === "battery") {
       if (state.remaining.batteries <= 0) {
-        setActionFeedback("Cannot place battery: 0 left in budget.", "warning");
-        if (isTouch) setTapFeedback(col, row, "battery", { ok: false, reason: "0 left in budget" }, true);
+        setActionFeedback("Cannot place battery: No batteries left.", "warning");
+        if (isTouch) setTapFeedback(col, row, "battery", { ok: false, reason: "No batteries left" }, true, false);
         updateUI();
         return;
       }
       const check = validatePlacement(col, row, "battery", null);
       if (!check.ok) {
         setActionFeedback("Cannot place battery: " + check.reason + ".", "shortage");
-        if (isTouch) setTapFeedback(col, row, "battery", check, false);
+        if (isTouch) setTapFeedback(col, row, "battery", check, false, false);
         updateUI();
         return;
       }
@@ -698,15 +700,16 @@
       } else {
         setActionFeedback("Battery placed without link — place beside a panel or power line.", "warning");
       }
-      if (isTouch) setTapFeedback(col, row, "battery", check, false);
+      if (isTouch) setTapFeedback(col, row, "battery", check, false, true);
     } else if (state.tool === "move") {
       if (!state.movingItem) {
         const eq = getEquipmentAt(col, row);
         if (eq) {
           state.movingItem = eq;
-          setActionFeedback("Moving " + eq.type + " — tap a valid tile to place it.", "info");
+          state.tapFeedback = null;
+          setActionFeedback("Moving " + eq.type + " — choose an empty tile.", "info");
         } else {
-          setActionFeedback("Tap an existing panel or battery to move it.", "info");
+          setActionFeedback("Select an existing panel or battery to move.", "info");
         }
       } else {
         if (state.movingItem.col === col && state.movingItem.row === row) {
@@ -720,10 +723,10 @@
             state.movingItem.row = row;
             state.movingItem = null;
             setActionFeedback("Moved " + movingType + ".", movingType === "battery" && !check.connected ? "warning" : "info");
-            if (isTouch) setTapFeedback(col, row, movingType, check, false);
+            if (isTouch) setTapFeedback(col, row, movingType, check, false, true);
           } else {
             setActionFeedback("Cannot move here: " + check.reason + ".", "shortage");
-            if (isTouch) setTapFeedback(col, row, movingType, check, false);
+            if (isTouch) setTapFeedback(col, row, movingType, check, false, false);
           }
         }
       }
@@ -852,7 +855,7 @@
     if (state.tool === "panel" || (state.tool === "move" && state.movingItem && state.movingItem.type === "panel")) {
       if (state.tool === "panel" && state.remaining.panels <= 0) {
         hoverText.classList.add("is-warning");
-        hoverText.textContent = "No panels left in budget";
+        hoverText.textContent = "No panels left";
         return;
       }
       const check = validatePlacement(c, r, "panel", state.movingItem);
@@ -864,7 +867,7 @@
     if (state.tool === "battery" || (state.tool === "move" && state.movingItem && state.movingItem.type === "battery")) {
       if (state.tool === "battery" && state.remaining.batteries <= 0) {
         hoverText.classList.add("is-warning");
-        hoverText.textContent = "No batteries left in budget";
+        hoverText.textContent = "No batteries left";
         return;
       }
       const check = validatePlacement(c, r, "battery", state.movingItem);
@@ -1364,12 +1367,21 @@
     // 4. Draw equipment (panels & batteries)
     for (let i = 0; i < state.equipment.length; i++) {
       const eq = state.equipment[i];
-      const alpha = state.movingItem === eq ? 0.42 : 1;
+      const isSelectedMove = state.tool === "move" && state.movingItem === eq;
+      const alpha = isSelectedMove ? 0.78 : 1;
       if (eq.type === "panel") {
         drawSolarPanel(eq.col, eq.row, eq.outputKw, alpha);
       } else {
         drawBatteryUnit(eq.col, eq.row, eq.charge, eq.connected, alpha);
       }
+      if (isSelectedMove) {
+        drawMoveSelectedHighlight(eq.col, eq.row);
+      }
+    }
+
+    // 4b. Show valid destination tiles when moving equipment
+    if (state.screen === "playing" && (state.phase === "setup" || state.phase === "running") && state.tool === "move" && state.movingItem) {
+      drawMoveDestinations(state.movingItem);
     }
 
     // 5. Draw animated power flow dots along links
@@ -1871,7 +1883,56 @@
     ctx.fillText(text, px + pillW / 2, py + 11);
   }
 
-  function drawPlacementPreviewAt(col, row, previewType, check, outOfBudget) {
+  function drawMoveSelectedHighlight(col, row) {
+    const s = CFG.TILE_SIZE;
+    const x = col * s;
+    const y = row * s;
+
+    // Sunflower-yellow & sky-blue selection outline around picked-up equipment
+    ctx.strokeStyle = "#264158";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x + 2, y + 2, s - 4, s - 4);
+    ctx.strokeStyle = "#f2c94c";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
+
+    ctx.fillStyle = "#264158";
+    ctx.fillRect(x + 12, y + 2, s - 24, 12);
+    ctx.fillStyle = "#f2c94c";
+    ctx.font = "bold 9px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("MOVING", x + s / 2, y + 11);
+  }
+
+  function drawMoveDestinations(movingItem) {
+    const level = state.level;
+    const s = CFG.TILE_SIZE;
+    for (let r = 0; r < level.rows; r++) {
+      for (let c = 0; c < level.cols; c++) {
+        if (c === movingItem.col && r === movingItem.row) continue;
+        const check = validatePlacement(c, r, movingItem.type, movingItem);
+        if (!check.ok) continue;
+
+        const x = c * s;
+        const y = r * s;
+        const isUnlinkedBatt = movingItem.type === "battery" && !check.connected;
+        ctx.fillStyle = isUnlinkedBatt ? "rgba(242, 201, 76, 0.16)" : "rgba(76, 165, 88, 0.18)";
+        ctx.fillRect(x + 4, y + 4, s - 8, s - 8);
+
+        ctx.strokeStyle = isUnlinkedBatt ? "#b37428" : "#2b8a3e";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeRect(x + 5, y + 5, s - 10, s - 10);
+        ctx.setLineDash([]);
+
+        // Non-color dot indicator in center-top of valid destination tile
+        ctx.fillStyle = isUnlinkedBatt ? "#b37428" : "#2b8a3e";
+        ctx.fillRect(x + s / 2 - 2, y + 8, 4, 4);
+      }
+    }
+  }
+
+  function drawPlacementPreviewAt(col, row, previewType, check, outOfBudget, skipGhost) {
     const s = CFG.TILE_SIZE;
     const x = col * s;
     const y = row * s;
@@ -1879,12 +1940,14 @@
     const isValid = !outOfBudget && check.ok;
     const isAmber = isValid && previewType === "battery" && !check.connected;
 
-    // Ghost sprite on tile
-    if (previewType === "panel") {
-      const previewKw = isValid ? check.expectedKw : computePanelOutputAt(col, row, state.level, state.elapsed);
-      drawSolarPanel(col, row, previewKw, 0.56);
-    } else {
-      drawBatteryUnit(col, row, 0, isValid ? check.connected : false, 0.56);
+    // Ghost sprite on tile (skipped when flashing confirmation over a freshly placed solid unit)
+    if (!skipGhost) {
+      if (previewType === "panel") {
+        const previewKw = isValid ? check.expectedKw : computePanelOutputAt(col, row, state.level, state.elapsed);
+        drawSolarPanel(col, row, previewKw, 0.56);
+      } else {
+        drawBatteryUnit(col, row, 0, isValid ? check.connected : false, 0.56);
+      }
     }
 
     let fill = "rgba(169, 68, 56, 0.32)";
@@ -1921,7 +1984,8 @@
       fb.row,
       fb.previewType,
       { ok: fb.ok, connected: fb.connected, expectedKw: fb.expectedKw, reason: fb.reason },
-      fb.outOfBudget
+      fb.outOfBudget,
+      fb.placed
     );
   }
 
@@ -1940,10 +2004,18 @@
     }
 
     if (!previewType) {
-      // Neutral cursor outline for Move-select or Remove
-      ctx.strokeStyle = state.tool === "remove" ? "#a94438" : "#fbf7ea";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
+      const eq = getEquipmentAt(col, row);
+      if (state.tool === "remove") {
+        ctx.strokeStyle = eq ? "#a94438" : "rgba(169, 68, 56, 0.55)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
+        if (eq) drawPreviewBadge(x, y, false, false);
+      } else {
+        // Move-select cursor outline
+        ctx.strokeStyle = eq ? "#f2c94c" : "#fbf7ea";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
+      }
       return;
     }
 
@@ -1952,7 +2024,7 @@
       (state.tool === "battery" && state.remaining.batteries <= 0);
 
     const check = validatePlacement(col, row, previewType, ignoreItem);
-    drawPlacementPreviewAt(col, row, previewType, check, outOfBudget);
+    drawPlacementPreviewAt(col, row, previewType, check, outOfBudget, false);
   }
 
   function drawSunBadge() {
