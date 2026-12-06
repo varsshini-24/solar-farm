@@ -36,6 +36,8 @@
 
   const btnContinue = document.getElementById("btn-continue");
   const btnPlay = document.getElementById("btn-play");
+  const btnHowToPlay = document.getElementById("btn-how-to-play");
+  const btnHelpBack = document.getElementById("btn-help-back");
 
   const hudLevel = document.getElementById("hud-level");
   const hudSun = document.getElementById("hud-sun");
@@ -1026,6 +1028,7 @@
     if (appShellEl) {
       appShellEl.classList.toggle("is-main-menu", el === overlayMenu);
       appShellEl.classList.toggle("is-level-select", el === overlayLevels);
+      appShellEl.classList.toggle("is-help-screen", el === overlayHelp);
     }
     [overlayMenu, overlayLevels, overlayHelp, overlayResult, overlayTransition].forEach(function (panel) {
       panel.classList.toggle("hidden", panel !== el);
@@ -2124,15 +2127,19 @@
     showOnlyOverlay(overlayMenu);
   });
 
-  document.getElementById("btn-how-to-play").addEventListener("click", function () {
-    if (state.isBooting || state.isTransitioning) return;
-    showOnlyOverlay(overlayHelp);
-  });
-
-  document.getElementById("btn-help-back").addEventListener("click", function () {
+  function closeHelpToMenu() {
     if (state.isTransitioning) return;
     showOnlyOverlay(overlayMenu);
+    if (btnHowToPlay) btnHowToPlay.focus();
+  }
+
+  btnHowToPlay.addEventListener("click", function () {
+    if (state.isBooting || state.isTransitioning) return;
+    showOnlyOverlay(overlayHelp);
+    if (btnHelpBack) btnHelpBack.focus();
   });
+
+  btnHelpBack.addEventListener("click", closeHelpToMenu);
 
   btnNextLevel.addEventListener("click", function () {
     if (state.levelIndex + 1 < LEVELS.length) {
@@ -2147,6 +2154,11 @@
   document.getElementById("btn-result-menu").addEventListener("click", openMainMenu);
 
   window.addEventListener("keydown", function (e) {
+    if (state.screen === "menu" && e.key === "Escape" && !overlayHelp.classList.contains("hidden")) {
+      e.preventDefault();
+      closeHelpToMenu();
+      return;
+    }
     if (state.screen !== "playing") return;
     if (e.key === "1") setTool("panel");
     else if (e.key === "2") setTool("battery");

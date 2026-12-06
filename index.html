@@ -152,16 +152,92 @@
         </section>
 
         <!-- How to Play Overlay -->
-        <section id="overlay-help" class="overlay-panel hidden" aria-label="How to play">
+        <section id="overlay-help" class="overlay-panel hidden" aria-label="How to play" role="dialog" aria-modal="true" aria-labelledby="help-title">
           <div class="panel-box help-box">
-            <h2>How to Play</h2>
-            <ul class="help-list">
-              <li><strong>Solar Panels</strong> generate kW from sunlight. Shaded tiles and clouds cut output.</li>
-              <li><strong>Batteries</strong> store surplus power and discharge during demand spikes. Place them next to a panel or power line to connect.</li>
-              <li><strong>Adapt live:</strong> use Move or Remove anytime to reposition equipment.</li>
-              <li><strong>Survive the timer:</strong> if supply + battery cannot meet demand, the blackout meter fills. Keep it below 100% until time runs out.</li>
-            </ul>
-            <div class="overlay-actions">
+            <div class="help-header">
+              <h2 id="help-title">How to Play</h2>
+              <p class="help-sub">Build your solar farm, link storage, and keep the grid online.</p>
+            </div>
+            <div class="help-grid">
+              <div class="help-card">
+                <div class="help-card-head">
+                  <svg class="tool-icon" viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="1" y="2" width="14" height="10" fill="#2c382e"/>
+                    <rect x="2" y="3" width="12" height="8" fill="#e4eae8"/>
+                    <rect x="3" y="4" width="10" height="6" fill="#1b3654"/>
+                    <rect x="4" y="5" width="3" height="4" fill="#3a80be"/>
+                    <rect x="9" y="5" width="3" height="4" fill="#3a80be"/>
+                    <rect x="4" y="12" width="2" height="2" fill="#485256"/>
+                    <rect x="10" y="12" width="2" height="2" fill="#485256"/>
+                  </svg>
+                  <h3>1. Sunny Panels</h3>
+                </div>
+                <p>Place <strong>Solar Panels</strong> on bright sunny grass for full power. Shaded patches and moving clouds cut panel output.</p>
+              </div>
+
+              <div class="help-card">
+                <div class="help-card-head">
+                  <svg class="tool-icon" viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="4" y="1" width="2" height="2" fill="#f2c94c"/>
+                    <rect x="10" y="1" width="2" height="2" fill="#f2c94c"/>
+                    <rect x="3" y="3" width="10" height="11" fill="#2c382e"/>
+                    <rect x="4" y="4" width="8" height="9" fill="#cfd6d9"/>
+                    <rect x="5" y="6" width="6" height="5" fill="#222b24"/>
+                    <rect x="6" y="7" width="4" height="3" fill="#4ec961"/>
+                  </svg>
+                  <h3>2. Connect Batteries</h3>
+                </div>
+                <p>Place a <strong>Battery</strong> right next to a panel, power line, or the power station to link it. Batteries store surplus energy for spikes.</p>
+              </div>
+
+              <div class="help-card">
+                <div class="help-card-head">
+                  <svg class="tool-icon" viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="1" y="4" width="14" height="8" fill="#2c382e"/>
+                    <rect x="2" y="5" width="12" height="6" fill="#fbf7ea"/>
+                    <rect x="2" y="5" width="7" height="6" fill="#3a7346"/>
+                    <rect x="9" y="5" width="3" height="6" fill="#f2c94c"/>
+                    <rect x="11" y="4" width="2" height="8" fill="#1f4227"/>
+                  </svg>
+                  <h3>3. Start &amp; Supply vs. Demand</h3>
+                </div>
+                <p>The timer waits during setup. Press <strong>Start</strong> when ready, then keep <strong>Supply</strong> at or above the <strong>Demand</strong> marker.</p>
+              </div>
+
+              <div class="help-card">
+                <div class="help-card-head">
+                  <svg class="tool-icon" viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="2" y="2" width="12" height="12" fill="#2c382e"/>
+                    <rect x="3" y="3" width="10" height="10" fill="#d5cfc0"/>
+                    <rect x="4" y="4" width="8" height="4" fill="#385d7c"/>
+                    <rect x="9" y="5" width="2" height="2" fill="#f5b82e"/>
+                    <rect x="5" y="9" width="2" height="4" fill="#485256"/>
+                    <rect x="8" y="9" width="3" height="3" fill="#7c868a"/>
+                  </svg>
+                  <h3>4. Win &amp; Loss</h3>
+                </div>
+                <p>Keep <strong>Blackout Risk</strong> under 100% until the shift timer reaches <strong>0:00</strong> to win. Hitting 100% blackout ends the run.</p>
+              </div>
+
+              <div class="help-note">
+                <span class="help-note-icons" aria-hidden="true">
+                  <svg class="tool-icon" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges">
+                    <rect x="7" y="1" width="2" height="14" fill="#1f4227"/>
+                    <rect x="1" y="7" width="14" height="2" fill="#1f4227"/>
+                    <rect x="6" y="6" width="4" height="4" fill="#f2c94c"/>
+                  </svg>
+                  <svg class="tool-icon" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges">
+                    <rect x="5" y="2" width="6" height="2" fill="#a94438"/>
+                    <rect x="2" y="4" width="12" height="2" fill="#a94438"/>
+                    <rect x="4" y="6" width="8" height="8" fill="#a94438"/>
+                    <rect x="6" y="7" width="1" height="5" fill="#fbf7ea"/>
+                    <rect x="9" y="7" width="1" height="5" fill="#fbf7ea"/>
+                  </svg>
+                </span>
+                <p><strong>Move &amp; Remove:</strong> Use <strong>Move</strong> anytime to reposition equipment, or <strong>Remove</strong> to return a unit to your budget.</p>
+              </div>
+            </div>
+            <div class="overlay-actions help-actions">
               <button id="btn-help-back" class="btn btn-primary" type="button">Back</button>
             </div>
           </div>
