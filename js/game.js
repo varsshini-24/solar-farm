@@ -786,69 +786,62 @@
     return Math.max(30, peak + 8);
   }
 
-  function getTutorialHint() {
-    if (!state.level) return "";
-    const placedPanels = state.equipment.filter(function (e) { return e.type === "panel"; });
-    const placedBatteries = state.equipment.filter(function (e) { return e.type === "battery"; });
-    const connectedBatt = placedBatteries.some(function (b) { return b.connected; });
+  function getToolInstruction() {
+    if (!state.level) return { text: "", isWarning: false };
 
-    if (state.tool === "move" && state.movingItem) {
-      return "Click or tap a green tile to place the moved unit.";
-    }
     if (state.tool === "move") {
-      return "Click or tap an existing panel or battery to move it.";
+      return {
+        text: state.movingItem ? "Choose an empty tile" : "Select a unit to move",
+        isWarning: false
+      };
     }
+
     if (state.tool === "remove") {
-      return "Click or tap an existing panel or battery to return it.";
+      return {
+        text: "Select a placed unit to remove and refund it.",
+        isWarning: false
+      };
     }
 
-    if (state.level.tutorial) {
-      if (state.phase === "setup") {
-        if (placedPanels.length === 0) {
-          return "Step 1: Place a Solar Panel on a bright sunny tile.";
-        }
-        if (placedBatteries.length === 0) {
-          return "Step 2: Place a Battery next to your panel or power line.";
-        }
-        if (!connectedBatt) {
-          return "Move the Battery next to a panel or power line to connect it.";
-        }
-        if (state.remaining.panels > 0) {
-          return "Place your remaining panel on a sunny tile, then press Start.";
-        }
-        return "Step 3: Press Start to begin! Early low demand charges the battery.";
+    if (state.tool === "battery") {
+      if (state.remaining.batteries <= 0) {
+        return {
+          text: "No batteries left in budget — use Move or Remove to adjust.",
+          isWarning: true
+        };
       }
-      if (state.elapsed < 18) {
-        return "Battery is charging. Watch the orange next-demand marker for the spike.";
-      }
-      if (state.elapsed < 33) {
-        return "Demand spike active — stored battery energy covers the gap.";
-      }
-      return "Keep the grid balanced until the timer hits 0:00.";
+      return {
+        text: "Place a battery next to a panel or power line.",
+        isWarning: false
+      };
     }
 
-    if (state.level.id === 2) {
-      if (state.phase === "setup") {
-        return "Spread panels across both lanes so one cloud sweep won't drop all power.";
-      }
-      if (state.warningLanes.length > 0) {
-        return "Cloud warning! Flashed lane will lose 60% sunlight shortly.";
-      }
-      return "Move panels or keep batteries linked to survive overlapping spikes.";
+    if (state.remaining.panels <= 0) {
+      return {
+        text: "No panels left in budget — use Move or Remove to adjust.",
+        isWarning: true
+      };
     }
-
-    if (state.phase === "setup") {
-      return "Build on sunny tiles and link all 3 batteries before pressing Start.";
-    }
-    if (state.sunFactor < 0.85) {
-      return "Sunlight is fading — rely on charged batteries through Evening Peak 2.";
-    }
-    return "Charge batteries fully during low demand before the two evening peaks.";
+    return {
+      text: "Place a solar panel on a sunny tile.",
+      isWarning: false
+    };
   }
 
   function updateHoverReadout() {
-    if (!state.hoverTile || state.screen !== "playing") {
+    hoverText.className = "hover-text";
+    if (state.screen !== "playing") {
       hoverText.textContent = "";
+      return;
+    }
+
+    if (!state.hoverTile) {
+      if (state.actionFeedback && state.animTime < state.actionFeedback.until && state.actionFeedback.tone !== "info") {
+        hoverText.classList.add(state.actionFeedback.tone === "shortage" ? "is-error" : "is-warning");
+        hoverText.textContent = state.actionFeedback.text;
+      } else {
+        hoverText.textContent = "";
+      }
       return;
     }
 
@@ -858,20 +851,25 @@
 
     if (state.tool === "panel" || (state.tool === "move" && state.movingItem && state.movingItem.type === "panel")) {
       if (state.tool === "panel" && state.remaining.panels <= 0) {
+        hoverText.classList.add("is-warning");
         hoverText.textContent = "No panels left in budget";
         return;
       }
       const check = validatePlacement(c, r, "panel", state.movingItem);
+      if (!check.ok) hoverText.classList.add("is-error");
       hoverText.textContent = check.ok ? "Preview: " + check.reason : check.reason;
       return;
     }
 
     if (state.tool === "battery" || (state.tool === "move" && state.movingItem && state.movingItem.type === "battery")) {
       if (state.tool === "battery" && state.remaining.batteries <= 0) {
+        hoverText.classList.add("is-warning");
         hoverText.textContent = "No batteries left in budget";
         return;
       }
       const check = validatePlacement(c, r, "battery", state.movingItem);
+      if (!check.ok) hoverText.classList.add("is-error");
+      else if (!check.connected) hoverText.classList.add("is-warning");
       hoverText.textContent = check.ok ? "Battery: " + check.reason : check.reason;
       return;
     }
@@ -993,18 +991,27 @@
     }
 
     // Toolbar counts and buttons
-    countPanel.textContent = String(state.remaining.panels);
-    countBattery.textContent = String(state.remaining.batteries);
+    countPanel.textContent = state.remaining.panels + " left";
+    countBattery.textContent = state.remaining.batteries + " left";
 
     toolButtons.forEach(function (btn) {
       const t = btn.getAttribute("data-tool");
-      btn.classList.toggle("active", t === state.tool);
+      const isActive = t === state.tool;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+      if (t === "panel") {
+        btn.classList.toggle("is-empty", state.remaining.panels <= 0);
+      } else if (t === "battery") {
+        btn.classList.toggle("is-empty", state.remaining.batteries <= 0);
+      }
     });
 
     btnStartShift.disabled = state.phase !== "setup";
     btnStartShift.textContent = state.phase === "setup" ? "Start" : (state.phase === "running" ? "Running" : "Ended");
 
-    hintText.textContent = getTutorialHint();
+    const toolInfo = getToolInstruction();
+    hintText.className = toolInfo.isWarning ? "hint-text is-warning" : "hint-text";
+    hintText.textContent = toolInfo.text;
     updateHoverReadout();
   }
 

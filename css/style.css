@@ -677,11 +677,11 @@ html, body {
   color: var(--muted-ink);
 }
 
-/* Toolbar */
+/* Toolbar (Phase 5 Redesign) */
 .toolbar {
-  background-color: var(--cream);
+  background-color: #fbf7ea;
   border: 2px solid var(--border);
-  padding: 8px 10px;
+  padding: 7px 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -689,28 +689,106 @@ html, body {
 
 .tool-buttons {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .tool-btn {
   flex: 1 1 auto;
-  min-width: 72px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 9px;
+  background-color: #f4ebd4;
+  color: #1f4227;
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--border);
+  font-size: 0.84rem;
+  white-space: nowrap;
+  transition: background-color 0.1s ease, transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.tool-btn:hover:not(:disabled) {
+  background-color: #d8effc;
+}
+
+.tool-btn:focus-visible,
+.start-btn:focus-visible {
+  outline: 3px solid #264158;
+  outline-offset: 3px;
+}
+
+.tool-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--border);
+}
+
+.tool-icon {
+  flex: 0 0 16px;
+  display: block;
+}
+
+.tool-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  line-height: 1.1;
 }
 
 .tool-count {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 5px;
-  background-color: var(--cream-dark);
-  border: 1px solid var(--border);
-  font-size: 0.78rem;
+  font-weight: 800;
+  font-size: 0.8rem;
+  color: #2f5236;
+}
+
+.tool-btn.is-empty {
+  background-color: #e6dec8;
+  color: #5b695e;
+}
+
+.tool-btn.is-empty .tool-count {
+  color: #8c241b;
 }
 
 .start-btn {
   margin-left: auto;
-  min-width: 88px;
+  flex: 0 0 auto;
+  min-width: 92px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 0.92rem;
+  letter-spacing: 0.02em;
+  background-color: #3a7346;
+  color: #fbf7ea;
+  border: 3px solid var(--border);
+  box-shadow: 3px 3px 0 var(--border);
+}
+
+.start-btn:not(:disabled)::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background-color: #f2c94c;
+  border: 1px solid #1f4227;
+  flex-shrink: 0;
+}
+
+.start-btn:hover:not(:disabled) {
+  background-color: #2d5c37;
+}
+
+.start-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--border);
 }
 
 .info-strip {
@@ -718,19 +796,31 @@ html, body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   min-height: 20px;
   flex-wrap: wrap;
 }
 
 .hint-text {
-  color: var(--blue-dark);
-  font-weight: 600;
+  color: #1f4227;
+  font-weight: 700;
+}
+
+.hint-text.is-warning {
+  color: #8a5412;
 }
 
 .hover-text {
-  color: var(--muted-ink);
-  font-weight: 600;
+  color: #264158;
+  font-weight: 700;
+}
+
+.hover-text.is-error {
+  color: #8c241b;
+}
+
+.hover-text.is-warning {
+  color: #8a5412;
 }
 
 /* Buttons */
@@ -770,12 +860,24 @@ html, body {
 }
 
 .tool-btn.active {
-  background-color: var(--blue);
-  color: var(--cream);
+  background-color: #264158;
+  color: #fbf7ea;
+  border: 3px solid #1f4227;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 0 2px #f2c94c;
+  transform: translateY(1px);
 }
 
 .tool-btn.active .tool-count {
-  color: var(--ink);
+  color: #fbeaa6;
+}
+
+.tool-btn.active.is-empty {
+  background-color: #465766;
+  color: #fbf7ea;
+}
+
+.tool-btn.active.is-empty .tool-count {
+  color: #f7c7c2;
 }
 
 /* Responsive mobile layout */
@@ -874,7 +976,8 @@ html, body {
   }
 
   .toolbar {
-    padding: 6px 8px;
+    padding: 5px 7px;
+    gap: 4px;
   }
 
   .btn {
@@ -882,13 +985,42 @@ html, body {
     font-size: 0.82rem;
   }
 
-  .tool-btn {
-    min-width: 60px;
+  .tool-buttons {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 5px;
   }
 
+  #tool-panel,
+  #tool-battery {
+    grid-column: span 3;
+  }
+
+  #tool-move,
+  #tool-remove,
   .start-btn {
+    grid-column: span 2;
     width: 100%;
     margin-left: 0;
+  }
+
+  .tool-btn,
+  .start-btn {
+    min-width: 0;
+    min-height: 44px;
+    padding: 5px 6px;
+    font-size: 0.78rem;
+    gap: 5px;
+  }
+
+  .tool-count {
+    font-size: 0.74rem;
+  }
+
+  .info-strip {
+    font-size: 0.75rem;
+    min-height: 18px;
+    gap: 4px;
   }
 
   .panel-box {
