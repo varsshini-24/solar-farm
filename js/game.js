@@ -15,6 +15,7 @@
   const canvas = document.getElementById("farm-canvas");
   const ctx = canvas.getContext("2d");
 
+  const appShellEl = document.getElementById("app");
   const hudEl = document.getElementById("hud");
   const toolbarEl = document.getElementById("toolbar");
 
@@ -891,6 +892,9 @@
   // =========================================================================
 
   function showOnlyOverlay(el) {
+    if (appShellEl) {
+      appShellEl.classList.toggle("is-main-menu", el === overlayMenu);
+    }
     [overlayMenu, overlayLevels, overlayHelp, overlayResult, overlayTransition].forEach(function (panel) {
       panel.classList.toggle("hidden", panel !== el);
     });
