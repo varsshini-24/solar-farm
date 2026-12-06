@@ -1621,6 +1621,19 @@ html, body {
   box-shadow: 1px 1px 0 var(--border);
 }
 
+.start-btn.free-action-btn {
+  background-color: #264158;
+  color: #fbf7ea;
+}
+
+.start-btn.free-action-btn::before {
+  display: none;
+}
+
+.start-btn.free-action-btn:hover:not(:disabled) {
+  background-color: #1c3144;
+}
+
 .info-strip {
   display: flex;
   justify-content: space-between;
@@ -1873,10 +1886,16 @@ html, body {
     gap: 3px;
   }
 
-  .tool-btn.active.is-canceling .tool-label {
+  .tool-btn.active.is-canceling .tool-label,
+  .start-btn.free-action-btn {
     white-space: normal;
     line-height: 1.05;
     text-align: center;
+  }
+
+  .start-btn.free-action-btn {
+    font-size: 0.7rem;
+    padding: 4px 3px;
   }
 
   .tool-count {
