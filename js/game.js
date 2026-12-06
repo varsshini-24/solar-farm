@@ -39,6 +39,8 @@
   const btnPlay = document.getElementById("btn-play");
   const btnHowToPlay = document.getElementById("btn-how-to-play");
   const btnHelpBack = document.getElementById("btn-help-back");
+  const btnSoundMenu = document.getElementById("btn-sound-menu");
+  const btnSoundHud = document.getElementById("btn-sound-hud");
   const btnPause = document.getElementById("btn-pause");
   const pauseMeta = document.getElementById("pause-meta");
   const btnPauseResume = document.getElementById("btn-pause-resume");
@@ -92,7 +94,17 @@
   const btnResultMenu = document.getElementById("btn-result-menu");
 
   // Persistent save data (restored during initialization sequence)
-  let saveData = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0 } };
+  let saveData = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0 }, soundEnabled: true };
+
+  // Web Audio sound effects (lazy-initialized after first user input)
+  let audioCtx = null;
+  const audioState = {
+    initialized: false,
+    unavailable: false,
+    lastCue: "",
+    playedCount: 0,
+    suppressedCount: 0
+  };
 
   // Game runtime state
   const state = {
@@ -128,22 +140,117 @@
     shortageReason: "",
     activeClouds: [],
     warningLanes: [],
+    audio: audioState,
     lastTickTime: performance.now()
   };
+
+  // =========================================================================
+  // Audio Cues (Web Audio API, gracefully degrades if unavailable)
+  // =========================================================================
+
+  function ensureAudioContext() {
+    if (audioState.unavailable) return null;
+    try {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) {
+        audioState.unavailable = true;
+        return null;
+      }
+      if (!audioCtx) {
+        audioCtx = new AudioCtor();
+        audioState.initialized = true;
+      }
+      if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
+        audioCtx.resume().catch(function () {});
+      }
+      return audioCtx;
+    } catch (err) {
+      audioState.unavailable = true;
+      return null;
+    }
+  }
+
+  function scheduleTone(ctxAudio, freq, startOffset, duration, waveType, peakGain, endFreq) {
+    const now = ctxAudio.currentTime + startOffset;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = waveType || "square";
+    osc.frequency.setValueAtTime(freq, now);
+    if (typeof endFreq === "number" && endFreq > 0) {
+      osc.frequency.linearRampToValueAtTime(endFreq, now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peakGain, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
+  }
+
+  function playCue(cueName) {
+    if (!saveData.soundEnabled) {
+      audioState.suppressedCount += 1;
+      return;
+    }
+    const ctxAudio = ensureAudioContext();
+    if (!ctxAudio) return;
+    try {
+      if (cueName === "place") {
+        scheduleTone(ctxAudio, 523.25, 0, 0.07, "square", 0.07);
+        scheduleTone(ctxAudio, 659.25, 0.065, 0.09, "square", 0.08);
+      } else if (cueName === "blocked") {
+        scheduleTone(ctxAudio, 210, 0, 0.13, "triangle", 0.11, 145);
+      } else if (cueName === "clear") {
+        scheduleTone(ctxAudio, 523.25, 0, 0.09, "square", 0.07);
+        scheduleTone(ctxAudio, 659.25, 0.09, 0.09, "square", 0.07);
+        scheduleTone(ctxAudio, 783.99, 0.18, 0.18, "square", 0.09);
+      } else if (cueName === "blackout") {
+        scheduleTone(ctxAudio, 329.63, 0, 0.12, "sawtooth", 0.06, 260);
+        scheduleTone(ctxAudio, 220.0, 0.12, 0.14, "sawtooth", 0.06, 175);
+        scheduleTone(ctxAudio, 146.83, 0.26, 0.22, "triangle", 0.09, 110);
+      }
+      audioState.lastCue = cueName;
+      audioState.playedCount += 1;
+    } catch (err) {
+      audioState.unavailable = true;
+    }
+  }
+
+  function updateSoundButtons() {
+    const enabled = saveData.soundEnabled !== false;
+    [btnSoundMenu, btnSoundHud].forEach(function (btn) {
+      if (!btn) return;
+      btn.textContent = enabled ? "Sound: On" : "Sound: Off";
+      btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      btn.classList.toggle("is-muted", !enabled);
+    });
+  }
+
+  function toggleSound() {
+    saveData.soundEnabled = !saveData.soundEnabled;
+    writeSave();
+    updateSoundButtons();
+    if (saveData.soundEnabled) {
+      ensureAudioContext();
+      playCue("place");
+    }
+  }
 
   // =========================================================================
   // Persistence (localStorage)
   // =========================================================================
 
   function loadSave() {
-    const fallback = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0 } };
+    const fallback = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0 }, soundEnabled: true };
     try {
       const raw = window.localStorage.getItem(SAVE_KEY);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       return {
         unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
-        bestScores: Object.assign({ 1: 0, 2: 0, 3: 0 }, parsed.bestScores || {})
+        bestScores: Object.assign({ 1: 0, 2: 0, 3: 0 }, parsed.bestScores || {}),
+        soundEnabled: parsed.soundEnabled !== false
       };
     } catch (err) {
       return fallback;
@@ -628,6 +735,7 @@
     }
 
     showResultOverlay(won, finalScore, isNewBest);
+    playCue(won ? "clear" : "blackout");
     updateUI();
   }
 
@@ -691,6 +799,7 @@
       if (state.remaining.panels <= 0) {
         setActionFeedback("Cannot place panel: No panels left.", "warning");
         if (isTouch) setTapFeedback(col, row, "panel", { ok: false, reason: "No panels left" }, true, false);
+        playCue("blocked");
         updateUI();
         return;
       }
@@ -698,6 +807,7 @@
       if (!check.ok) {
         setActionFeedback("Cannot place panel: " + check.reason + ".", "shortage");
         if (isTouch) setTapFeedback(col, row, "panel", check, false, false);
+        playCue("blocked");
         updateUI();
         return;
       }
@@ -705,10 +815,12 @@
       state.remaining.panels -= 1;
       setActionFeedback("Placed solar panel (" + check.reason + ").", "info");
       if (isTouch) setTapFeedback(col, row, "panel", check, false, true);
+      playCue("place");
     } else if (state.tool === "battery") {
       if (state.remaining.batteries <= 0) {
         setActionFeedback("Cannot place battery: No batteries left.", "warning");
         if (isTouch) setTapFeedback(col, row, "battery", { ok: false, reason: "No batteries left" }, true, false);
+        playCue("blocked");
         updateUI();
         return;
       }
@@ -716,6 +828,7 @@
       if (!check.ok) {
         setActionFeedback("Cannot place battery: " + check.reason + ".", "shortage");
         if (isTouch) setTapFeedback(col, row, "battery", check, false, false);
+        playCue("blocked");
         updateUI();
         return;
       }
@@ -727,6 +840,7 @@
         setActionFeedback("Battery placed without link — place beside a panel or power line.", "warning");
       }
       if (isTouch) setTapFeedback(col, row, "battery", check, false, true);
+      playCue("place");
     } else if (state.tool === "move") {
       if (!state.movingItem) {
         const eq = getEquipmentAt(col, row);
@@ -750,9 +864,11 @@
             state.movingItem = null;
             setActionFeedback("Moved " + movingType + ".", movingType === "battery" && !check.connected ? "warning" : "info");
             if (isTouch) setTapFeedback(col, row, movingType, check, false, true);
+            playCue("place");
           } else {
             setActionFeedback("Cannot move here: " + check.reason + ".", "shortage");
             if (isTouch) setTapFeedback(col, row, movingType, check, false, false);
+            playCue("blocked");
           }
         }
       }
@@ -1219,6 +1335,7 @@
     toolbarEl.classList.add("hidden");
     loadLevel(0, true);
     updateMenuButtons();
+    updateSoundButtons();
     showOnlyOverlay(overlayMenu);
   }
 
@@ -2348,6 +2465,17 @@
     startLevelWithTransition(0);
   });
 
+  if (btnSoundMenu) btnSoundMenu.addEventListener("click", toggleSound);
+  if (btnSoundHud) btnSoundHud.addEventListener("click", toggleSound);
+
+  document.addEventListener("pointerdown", function () {
+    ensureAudioContext();
+  }, { once: true, passive: true });
+
+  document.addEventListener("keydown", function () {
+    ensureAudioContext();
+  }, { once: true, passive: true });
+
   document.getElementById("btn-level-select").addEventListener("click", function () {
     if (state.isBooting || state.isTransitioning) return;
     renderLevelSelect();
@@ -2477,6 +2605,7 @@
       setLoadingProgress(68, "Restoring saved progress…");
       saveData = loadSave();
       updateMenuButtons();
+      updateSoundButtons();
 
       window.setTimeout(function () {
         // Step 3: Prepare canvas, menu preview farm & start render loop

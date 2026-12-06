@@ -130,6 +130,25 @@ html, body {
   gap: 6px;
 }
 
+.btn-sound {
+  background-color: #e4f3fc;
+  color: #1f4227;
+  border: 2px solid var(--border);
+  font-size: 0.74rem;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.btn-sound.is-muted {
+  background-color: #e6dec8;
+  color: #5b695e;
+}
+
+.btn-sound:focus-visible {
+  outline: 3px solid #264158;
+  outline-offset: 2px;
+}
+
 /* Primary Supply vs. Demand Card */
 .hud-supply-card {
   background-color: #f4ebd4;
@@ -1799,7 +1818,14 @@ html, body {
 .app-shell.is-main-menu .menu-title-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+}
+
+.app-shell.is-main-menu .menu-title-row .btn-sound {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+  box-shadow: 2px 2px 0 var(--border);
 }
 
 .app-shell.is-main-menu .menu-sun-icon {
