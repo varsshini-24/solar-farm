@@ -208,5 +208,58 @@ window.LEVELS = [
       { time: 37, demand: 60, label: "Twin basin surge" }
     ],
     tutorial: false
+  },
+
+  {
+    id: 5,
+    name: "Storm Front",
+    subtitle: "Staggered cloud squalls and a late storm demand surge",
+    tip: "Storm Front — Spread panels across top and mid lanes and charge batteries early before the late spike.",
+    duration: 50,
+    cols: 8,
+    rows: 6,
+    budget: {
+      panels: 6,
+      batteries: 3
+    },
+    map: [
+      "........",
+      "..T..s..",
+      ".....T..",
+      "..s...X.",
+      "......R.",
+      "TppHpp.."
+    ],
+    sunlightCurve: [
+      { time: 0, factor: 1.0 }
+    ],
+    clouds: [
+      {
+        startTime: 14,
+        repeatEvery: 22,
+        rowStart: 0,
+        rowCount: 2,
+        widthCols: 3,
+        duration: 9,
+        warnBefore: 2.5
+      },
+      {
+        startTime: 24,
+        repeatEvery: 22,
+        rowStart: 2,
+        rowCount: 2,
+        widthCols: 3,
+        duration: 9,
+        warnBefore: 2.5
+      }
+    ],
+    demandSchedule: [
+      { time: 0,  demand: 30, label: "Pre-storm charge" },
+      { time: 14, demand: 46, label: "First squall line" },
+      { time: 24, demand: 46, label: "Second squall line" },
+      { time: 34, demand: 32, label: "Storm eye recharge" },
+      { time: 40, demand: 78, label: "Late storm spike" }
+    ],
+    tutorial: false
   }
 ];

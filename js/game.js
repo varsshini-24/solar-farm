@@ -1951,6 +1951,35 @@
           "<rect x='96' y='54' width='12' height='5' fill='#222b24'/>" +
           "<rect x='97' y='55' width='10' height='3' fill='#4ec961'/>" +
         "</svg>"
+    },
+    5: {
+      description: "Ride out two staggered cloud squalls and hold enough reserve for a late storm surge.",
+      previewSvg:
+        "<svg viewBox='0 0 160 76' shape-rendering='crispEdges' aria-hidden='true'>" +
+          "<rect x='0' y='0' width='160' height='22' fill='#385d7c'/>" +
+          "<rect x='0' y='22' width='160' height='54' fill='#7ea862'/>" +
+          "<rect x='14' y='8' width='50' height='14' fill='#e8f4fc'/>" +
+          "<rect x='22' y='4' width='32' height='10' fill='#ffffff'/>" +
+          "<rect x='8' y='24' width='68' height='20' fill='#1c3452' fill-opacity='0.34'/>" +
+          "<rect x='94' y='10' width='48' height='14' fill='#d8effc'/>" +
+          "<rect x='84' y='34' width='68' height='20' fill='#1c3452' fill-opacity='0.34'/>" +
+          "<rect x='18' y='28' width='22' height='16' fill='#e4eae8'/>" +
+          "<rect x='20' y='30' width='18' height='12' fill='#1b3654'/>" +
+          "<rect x='22' y='32' width='6' height='8' fill='#2f6ea8'/>" +
+          "<rect x='30' y='32' width='6' height='8' fill='#2f6ea8'/>" +
+          "<rect x='98' y='38' width='22' height='16' fill='#e4eae8'/>" +
+          "<rect x='100' y='40' width='18' height='12' fill='#1b3654'/>" +
+          "<rect x='102' y='42' width='6' height='8' fill='#2f6ea8'/>" +
+          "<rect x='110' y='42' width='6' height='8' fill='#2f6ea8'/>" +
+          "<rect x='20' y='64' width='116' height='4' fill='#2b4254'/>" +
+          "<rect x='20' y='65' width='116' height='2' fill='#7ec4ec'/>" +
+          "<rect x='46' y='52' width='14' height='16' fill='#cfd6d9'/>" +
+          "<rect x='48' y='56' width='10' height='5' fill='#222b24'/>" +
+          "<rect x='49' y='57' width='8' height='3' fill='#4ec961'/>" +
+          "<rect x='68' y='52' width='14' height='16' fill='#cfd6d9'/>" +
+          "<rect x='70' y='56' width='10' height='5' fill='#222b24'/>" +
+          "<rect x='71' y='57' width='8' height='3' fill='#4ec961'/>" +
+        "</svg>"
     }
   };
 
