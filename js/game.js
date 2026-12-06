@@ -43,6 +43,7 @@
   const btnSoundHud = document.getElementById("btn-sound-hud");
   const btnPause = document.getElementById("btn-pause");
   const btnRestart = document.getElementById("btn-restart");
+  const btnBatteryDrill = document.getElementById("btn-battery-drill");
   const btnMenu = document.getElementById("btn-menu");
   const pauseMeta = document.getElementById("pause-meta");
   const btnPauseResume = document.getElementById("btn-pause-resume");
@@ -118,7 +119,7 @@
   // Game runtime state
   const state = {
     screen: "menu", // 'menu' | 'playing'
-    mode: "campaign", // 'campaign' | 'freebuild'
+    mode: "campaign", // 'campaign' | 'freebuild' | 'drill'
     phase: "setup", // 'setup' | 'running' | 'won' | 'lost'
     paused: false,
     isBooting: true,
@@ -154,6 +155,13 @@
     shortageReason: "",
     activeClouds: [],
     warningLanes: [],
+    drill: {
+      stage: "connect",
+      chargeTarget: 20,
+      spikeDemand: 28,
+      spikeHold: 0,
+      spikeTarget: 2.5
+    },
     audio: audioState,
     lastTickTime: performance.now()
   };
@@ -321,15 +329,24 @@
     return state.mode === "freebuild";
   }
 
+  function isDrillMode() {
+    return state.mode === "drill";
+  }
+
+  function isPracticeMode() {
+    return state.mode === "freebuild" || state.mode === "drill";
+  }
+
   function loadLevel(index, isMenuPreview, mode) {
     const level = LEVELS[index] || LEVELS[0];
     state.mode = isMenuPreview ? "campaign" : (mode || "campaign");
+    const practice = isPracticeMode();
     state.levelIndex = index;
     state.level = level;
     state.grid = initGridForLevel(level);
     state.equipment = [];
     state.nextEquipId = 1;
-    state.remaining = isFreeBuild()
+    state.remaining = practice
       ? { panels: 999, batteries: 999 }
       : { panels: level.budget.panels, batteries: level.budget.batteries };
     state.tool = "panel";
@@ -349,6 +366,13 @@
     state.unmetKw = 0;
     state.shortageReason = "";
     state.demandMet = true;
+    state.drill = {
+      stage: "connect",
+      chargeTarget: 20,
+      spikeDemand: 28,
+      spikeHold: 0,
+      spikeTarget: 2.5
+    };
 
     canvas.width = level.cols * CFG.TILE_SIZE;
     canvas.height = level.rows * CFG.TILE_SIZE;
@@ -363,7 +387,7 @@
       state.phase = "setup";
     } else {
       state.screen = "playing";
-      state.phase = isFreeBuild() ? "running" : "setup";
+      state.phase = practice ? "running" : "setup";
       canvas.setAttribute("tabindex", "0");
       showOnlyOverlay(null);
       hudEl.classList.remove("hidden");
@@ -373,7 +397,7 @@
     }
 
     evaluateGridMetrics();
-    if (isFreeBuild()) {
+    if (practice) {
       const unmet = Math.max(0, Math.round((state.currentDemandKw - state.totalGenKw) * 10) / 10);
       state.demandMet = unmet <= 0.2;
       state.unmetKw = state.demandMet ? 0 : unmet;
@@ -619,10 +643,19 @@
     }
 
     state.totalGenKw = Math.round(totalGen * 10) / 10;
-    const dState = getDemandState(level, state.elapsed);
-    state.currentDemandKw = dState.demand;
-    state.demandLabel = dState.label;
-    state.nextDemand = dState.next;
+    if (isDrillMode()) {
+      const baseline = level.demandSchedule[0].demand;
+      const stage = state.drill.stage;
+      state.currentDemandKw = stage === "spike" ? state.drill.spikeDemand : baseline;
+      state.demandLabel =
+        stage === "spike" ? "Drill spike" : (stage === "complete" ? "Drill complete" : "Drill baseline");
+      state.nextDemand = null;
+    } else {
+      const dState = getDemandState(level, state.elapsed);
+      state.currentDemandKw = dState.demand;
+      state.demandLabel = dState.label;
+      state.nextDemand = dState.next;
+    }
   }
 
   function buildShortageReason(unmetKw) {
@@ -675,8 +708,8 @@
     if (dt <= 0) return;
 
     const level = state.level;
-    const freeBuild = isFreeBuild();
-    if (!freeBuild) {
+    const practice = isPracticeMode();
+    if (!practice) {
       state.elapsed = Math.min(level.duration, state.elapsed + dt);
     }
     evaluateGridMetrics();
@@ -703,8 +736,8 @@
       state.unmetKw = 0;
       state.demandMet = true;
       state.shortageReason = "";
-      state.blackout = freeBuild ? 0 : Math.max(0, state.blackout - CFG.BLACKOUT_RECOVER_RATE * dt);
-      if (!freeBuild) state.scoreFloat += CFG.POINTS_PER_SECOND * dt;
+      state.blackout = practice ? 0 : Math.max(0, state.blackout - CFG.BLACKOUT_RECOVER_RATE * dt);
+      if (!practice) state.scoreFloat += CFG.POINTS_PER_SECOND * dt;
     } else {
       // Deficit: draw from connected batteries
       const deficitKw = -netKw;
@@ -728,12 +761,12 @@
         state.demandMet = true;
         state.unmetKw = 0;
         state.shortageReason = "";
-        state.blackout = freeBuild ? 0 : Math.max(0, state.blackout - CFG.BLACKOUT_RECOVER_RATE * 0.6 * dt);
-        if (!freeBuild) state.scoreFloat += CFG.POINTS_PER_SECOND * dt;
+        state.blackout = practice ? 0 : Math.max(0, state.blackout - CFG.BLACKOUT_RECOVER_RATE * 0.6 * dt);
+        if (!practice) state.scoreFloat += CFG.POINTS_PER_SECOND * dt;
       } else {
         state.demandMet = false;
         state.unmetKw = Math.round(unmetKw * 10) / 10;
-        if (freeBuild) {
+        if (practice) {
           state.blackout = 0;
         } else {
           const severity = Math.min(1, unmetKw / Math.max(1, state.currentDemandKw));
@@ -744,7 +777,12 @@
       }
     }
 
-    if (freeBuild) return;
+    if (isDrillMode()) {
+      updateBatteryDrillProgress(dt, connectedBatteries);
+      return;
+    }
+
+    if (practice) return;
 
     if (state.blackout >= 100) {
       finishLevel(false);
@@ -757,8 +795,49 @@
     }
   }
 
+  function updateBatteryDrillProgress(dt, connectedBatteries) {
+    let totalCharge = 0;
+    for (let i = 0; i < connectedBatteries.length; i++) {
+      totalCharge += connectedBatteries[i].charge;
+    }
+    const hasConnected = connectedBatteries.length > 0;
+    const drill = state.drill;
+
+    if (drill.stage === "connect") {
+      if (hasConnected && state.totalGenKw > state.currentDemandKw) {
+        drill.stage = "charge";
+        state.actionFeedback = null;
+        updateUI();
+      }
+    } else if (drill.stage === "charge") {
+      if (hasConnected && totalCharge >= drill.chargeTarget) {
+        drill.spikeDemand = Math.max(28, Math.round(state.totalGenKw + 8));
+        drill.spikeHold = 0;
+        drill.stage = "spike";
+        state.actionFeedback = null;
+        evaluateGridMetrics();
+        const unmet = Math.max(0, Math.round((state.currentDemandKw - state.totalGenKw) * 10) / 10);
+        if (unmet > 0.2) {
+          playCue("place");
+        }
+        updateUI();
+      }
+    } else if (drill.stage === "spike") {
+      if (hasConnected && state.demandMet) {
+        drill.spikeHold += dt;
+        if (drill.spikeHold >= drill.spikeTarget) {
+          drill.stage = "complete";
+          state.actionFeedback = null;
+          evaluateGridMetrics();
+          playCue("win");
+          updateUI();
+        }
+      }
+    }
+  }
+
   function finishLevel(won) {
-    if (isFreeBuild()) return;
+    if (isPracticeMode()) return;
     state.paused = false;
     state.phase = won ? "won" : "lost";
     const levelId = state.level.id;
@@ -854,7 +933,7 @@
     }
 
     if (state.tool === "panel") {
-      if (!isFreeBuild() && state.remaining.panels <= 0) {
+      if (!isPracticeMode() && state.remaining.panels <= 0) {
         setActionFeedback("Cannot place panel: No panels left.", "warning");
         if (isTouch) setTapFeedback(col, row, "panel", { ok: false, reason: "No panels left" }, true, false);
         playCue("blocked");
@@ -870,12 +949,12 @@
         return;
       }
       placeEquipmentDirect("panel", col, row, 0);
-      if (!isFreeBuild()) state.remaining.panels -= 1;
+      if (!isPracticeMode()) state.remaining.panels -= 1;
       setActionFeedback("Placed solar panel (" + check.reason + ").", "info");
       if (isTouch) setTapFeedback(col, row, "panel", check, false, true);
       playCue("place");
     } else if (state.tool === "battery") {
-      if (!isFreeBuild() && state.remaining.batteries <= 0) {
+      if (!isPracticeMode() && state.remaining.batteries <= 0) {
         setActionFeedback("Cannot place battery: No batteries left.", "warning");
         if (isTouch) setTapFeedback(col, row, "battery", { ok: false, reason: "No batteries left" }, true, false);
         playCue("blocked");
@@ -891,7 +970,7 @@
         return;
       }
       placeEquipmentDirect("battery", col, row, 0);
-      if (!isFreeBuild()) state.remaining.batteries -= 1;
+      if (!isPracticeMode()) state.remaining.batteries -= 1;
       if (check.connected) {
         setActionFeedback("Placed battery (connected to grid).", "info");
       } else {
@@ -961,7 +1040,7 @@
     state.equipment = state.equipment.filter(function (item) {
       return item !== eq;
     });
-    if (!isFreeBuild()) {
+    if (!isPracticeMode()) {
       if (eq.type === "panel") {
         state.remaining.panels += 1;
       } else {
@@ -1135,28 +1214,28 @@
     }
 
     if (state.tool === "battery") {
-      if (!isFreeBuild() && state.remaining.batteries <= 0) {
+      if (!isPracticeMode() && state.remaining.batteries <= 0) {
         return {
           text: "No batteries left in budget — use Move or Remove to adjust.",
           isWarning: true
         };
       }
       return {
-        text: isFreeBuild()
+        text: isPracticeMode()
           ? "Place a battery next to a panel or power line (unlimited practice)."
           : "Place a battery next to a panel or power line.",
         isWarning: false
       };
     }
 
-    if (!isFreeBuild() && state.remaining.panels <= 0) {
+    if (!isPracticeMode() && state.remaining.panels <= 0) {
       return {
         text: "No panels left in budget — use Move or Remove to adjust.",
         isWarning: true
       };
     }
     return {
-      text: isFreeBuild()
+      text: isPracticeMode()
         ? "Place a solar panel on any sunny or shaded tile (unlimited practice)."
         : "Place a solar panel on a sunny tile.",
       isWarning: false
@@ -1185,7 +1264,7 @@
     const eq = getEquipmentAt(c, r);
 
     if (state.tool === "panel" || (state.tool === "move" && state.movingItem && state.movingItem.type === "panel")) {
-      if (state.tool === "panel" && !isFreeBuild() && state.remaining.panels <= 0) {
+      if (state.tool === "panel" && !isPracticeMode() && state.remaining.panels <= 0) {
         hoverText.classList.add("is-warning");
         hoverText.textContent = "No panels left";
         return;
@@ -1197,7 +1276,7 @@
     }
 
     if (state.tool === "battery" || (state.tool === "move" && state.movingItem && state.movingItem.type === "battery")) {
-      if (state.tool === "battery" && !isFreeBuild() && state.remaining.batteries <= 0) {
+      if (state.tool === "battery" && !isPracticeMode() && state.remaining.batteries <= 0) {
         hoverText.classList.add("is-warning");
         hoverText.textContent = "No batteries left";
         return;
@@ -1286,11 +1365,21 @@
     if (state.screen !== "playing" || !state.level) return;
 
     const level = state.level;
-    const freeBuild = isFreeBuild();
-    hudLevel.textContent = freeBuild ? "Free Build: " + level.name : "Level " + level.id + ": " + level.name;
+    const practice = isPracticeMode();
+    const drillMode = isDrillMode();
+    hudLevel.textContent = drillMode
+      ? "Battery Drill: " + level.name
+      : (practice ? "Free Build: " + level.name : "Level " + level.id + ": " + level.name);
     hudSun.textContent = Math.round(state.sunFactor * 100) + "%";
-    hudTime.textContent = freeBuild ? "No timer" : formatTime(level.duration - state.elapsed);
-    hudScore.textContent = freeBuild ? "--" : String(Math.round(state.scoreFloat));
+    if (drillMode) {
+      const stage = state.drill.stage;
+      hudTime.textContent = stage === "complete"
+        ? "Done"
+        : (stage === "spike" ? formatTime(Math.max(0, state.drill.spikeTarget - state.drill.spikeHold)) : "Drill");
+    } else {
+      hudTime.textContent = practice ? "No timer" : formatTime(level.duration - state.elapsed);
+    }
+    hudScore.textContent = practice ? "--" : String(Math.round(state.scoreFloat));
 
     const isDischarging = state.phase !== "setup" && state.batteryDischargeKw > 0.05;
     const totalSupplyKw = isDischarging
@@ -1331,7 +1420,36 @@
     barSolar.style.width = solarPct + "%";
     markerDemand.style.left = "calc(" + demandPct + "% - 2px)";
 
-    if (freeBuild) {
+    // Battery totals
+    const batteries = state.equipment.filter(function (e) { return e.type === "battery"; });
+    let totalCharge = 0;
+    let connectedCount = 0;
+    for (let i = 0; i < batteries.length; i++) {
+      totalCharge += batteries[i].charge;
+      if (batteries[i].connected) connectedCount++;
+    }
+
+    if (drillMode) {
+      const drill = state.drill;
+      if (drill.stage === "connect") {
+        hudNextDemand.textContent = batteries.length > 0 && connectedCount === 0
+          ? "Battery disconnected — place beside a panel or power line."
+          : "Drill Step 1/3: Connect a battery and build > " + state.currentDemandKw + " kW solar surplus.";
+      } else if (drill.stage === "charge") {
+        hudNextDemand.textContent = connectedCount === 0
+          ? "Battery disconnected — reconnect a battery to charge to " + drill.chargeTarget + " kWh."
+          : "Drill Step 2/3: Charging battery (" + Math.round(totalCharge) + "/" + drill.chargeTarget + " kWh) for demand spike.";
+      } else if (drill.stage === "spike") {
+        hudNextDemand.textContent = connectedCount === 0
+          ? "Battery disconnected during spike — reconnect it to cover " + drill.spikeDemand + " kW!"
+          : "Drill Step 3/3: Demand spike (" + drill.spikeDemand + " kW) — riding on battery reserve!";
+      } else {
+        hudNextDemand.textContent = "Drill complete! Battery carried the demand spike cleanly.";
+      }
+      markerNextDemand.classList.add("hidden");
+      if (btnToggleSchedule) btnToggleSchedule.classList.add("hidden");
+      if (hudSchedulePanel) hudSchedulePanel.classList.add("hidden");
+    } else if (practice) {
       hudNextDemand.textContent = "Free Build — fixed " + state.currentDemandKw + " kW baseline load, no timer or blackout.";
       markerNextDemand.classList.add("hidden");
       if (btnToggleSchedule) btnToggleSchedule.classList.add("hidden");
@@ -1370,21 +1488,13 @@
       }
     }
 
-    // Battery totals
-    const batteries = state.equipment.filter(function (e) { return e.type === "battery"; });
-    let totalCharge = 0;
-    let connectedCount = 0;
-    for (let i = 0; i < batteries.length; i++) {
-      totalCharge += batteries[i].charge;
-      if (batteries[i].connected) connectedCount++;
-    }
     const maxCap = Math.max(1, batteries.length * CFG.BATTERY_CAPACITY);
     const battPct = batteries.length > 0 ? Math.min(100, (totalCharge / maxCap) * 100) : 0;
     hudBattery.textContent = Math.round(totalCharge) + " / " + (batteries.length * CFG.BATTERY_CAPACITY) + " kWh";
     barBattery.style.width = battPct + "%";
 
     // Blackout meter
-    if (freeBuild) {
+    if (practice) {
       hudBlackout.textContent = "Off";
       barBlackout.style.width = "0%";
     } else {
@@ -1395,7 +1505,7 @@
     // Status message line
     hudStatus.className = "hud-status";
     const showLevel1Tutorial =
-      !freeBuild &&
+      !practice &&
       state.level.tutorial &&
       state.phase === "setup" &&
       (!state.actionFeedback || state.animTime >= state.actionFeedback.until || state.actionFeedback.tone === "info");
@@ -1417,6 +1527,23 @@
       } else {
         hudStatus.textContent = "Setup phase (" + state.demandLabel + "): place equipment, then press Start.";
       }
+    } else if (drillMode) {
+      const drill = state.drill;
+      if (drill.stage === "complete") {
+        hudStatus.textContent = "Drill complete! Battery charged on surplus and survived the demand spike.";
+      } else if (batteries.length > 0 && connectedCount === 0) {
+        hudStatus.classList.add("is-warning");
+        hudStatus.textContent = "Battery disconnected — move or place it beside a panel or power line to continue drill.";
+      } else if (drill.stage === "spike" && !state.demandMet && state.shortageReason) {
+        hudStatus.classList.add("is-shortage");
+        hudStatus.textContent = state.shortageReason;
+      } else if (drill.stage === "connect") {
+        hudStatus.textContent = "Drill Step 1/3: Place 2 sunny panels and connect a battery to start charging.";
+      } else if (drill.stage === "charge") {
+        hudStatus.textContent = "Drill Step 2/3: Charging battery from surplus power (" + Math.round(totalCharge) + " / " + drill.chargeTarget + " kWh).";
+      } else {
+        hudStatus.textContent = "Drill Step 3/3: Battery supporting " + drill.spikeDemand + " kW demand spike!";
+      }
     } else if (!state.demandMet && state.shortageReason) {
       hudStatus.classList.add("is-shortage");
       hudStatus.textContent = state.shortageReason;
@@ -1427,14 +1554,14 @@
       hudStatus.classList.add("is-warning");
       hudStatus.textContent = "Battery disconnected — place it beside a panel or power line.";
     } else {
-      hudStatus.textContent = freeBuild
+      hudStatus.textContent = practice
         ? "Free Build — grid steady with no blackout risk."
         : "Grid stable (" + state.demandLabel + ") — earning " + CFG.POINTS_PER_SECOND + " pts/sec.";
     }
 
     // Toolbar counts and buttons
-    countPanel.textContent = freeBuild ? "Free" : state.remaining.panels + " left";
-    countBattery.textContent = freeBuild ? "Free" : state.remaining.batteries + " left";
+    countPanel.textContent = practice ? "Free" : state.remaining.panels + " left";
+    countBattery.textContent = practice ? "Free" : state.remaining.batteries + " left";
     const isMoving = state.tool === "move" && !!state.movingItem;
     if (labelMove) {
       labelMove.textContent = isMoving ? "Cancel Move" : "Move";
@@ -1446,31 +1573,36 @@
       btn.classList.toggle("active", isActive);
       btn.setAttribute("aria-pressed", isActive ? "true" : "false");
       if (t === "panel") {
-        btn.classList.toggle("is-empty", !freeBuild && state.remaining.panels <= 0);
+        btn.classList.toggle("is-empty", !practice && state.remaining.panels <= 0);
       } else if (t === "battery") {
-        btn.classList.toggle("is-empty", !freeBuild && state.remaining.batteries <= 0);
+        btn.classList.toggle("is-empty", !practice && state.remaining.batteries <= 0);
       } else if (t === "move") {
         btn.classList.toggle("is-canceling", isMoving);
       }
     });
 
     if (btnPause) {
-      btnPause.classList.toggle("hidden", freeBuild);
-      btnPause.disabled = freeBuild || state.phase !== "running";
+      btnPause.classList.toggle("hidden", practice);
+      btnPause.disabled = practice || state.phase !== "running";
       btnPause.setAttribute("aria-expanded", state.paused ? "true" : "false");
     }
     if (btnRestart) {
-      btnRestart.classList.toggle("hidden", freeBuild);
+      btnRestart.classList.toggle("hidden", practice);
+    }
+    if (btnBatteryDrill) {
+      btnBatteryDrill.classList.toggle("hidden", !practice);
+      btnBatteryDrill.textContent = drillMode ? "Free Build" : "Battery Drill";
     }
     if (btnMenu) {
-      btnMenu.textContent = freeBuild ? "Back to Menu" : "Menu";
+      btnMenu.textContent = practice ? "Back to Menu" : "Menu";
     }
 
-    btnStartShift.classList.toggle("hidden", freeBuild);
+    btnStartShift.classList.toggle("hidden", practice);
     btnStartShift.disabled = state.phase !== "setup" || state.paused;
     btnStartShift.textContent = state.phase === "setup" ? "Start" : (state.phase === "running" ? "Running" : "Ended");
     if (btnFreeReset) {
-      btnFreeReset.classList.toggle("hidden", !freeBuild);
+      btnFreeReset.classList.toggle("hidden", !practice);
+      btnFreeReset.textContent = drillMode ? "Restart Drill" : "Reset Board";
     }
 
     const toolInfo = getToolInstruction();
@@ -1554,7 +1686,7 @@
   }
 
   function pauseGame() {
-    if (isFreeBuild() || state.screen !== "playing" || state.phase !== "running" || state.paused) return;
+    if (isPracticeMode() || state.screen !== "playing" || state.phase !== "running" || state.paused) return;
     state.paused = true;
     state.hoverTile = null;
     if (pauseMeta && state.level) {
@@ -2631,7 +2763,7 @@
     }
 
     const outOfBudget =
-      !isFreeBuild() &&
+      !isPracticeMode() &&
       ((state.tool === "panel" && state.remaining.panels <= 0) ||
       (state.tool === "battery" && state.remaining.batteries <= 0));
 
@@ -2808,7 +2940,15 @@
     btnFreeReset.addEventListener("click", function () {
       if (state.paused) return;
       clearPendingTransition();
-      loadLevel(0, false, "freebuild");
+      loadLevel(0, false, isDrillMode() ? "drill" : "freebuild");
+    });
+  }
+
+  if (btnBatteryDrill) {
+    btnBatteryDrill.addEventListener("click", function () {
+      if (state.paused) return;
+      clearPendingTransition();
+      loadLevel(0, false, isDrillMode() ? "freebuild" : "drill");
     });
   }
 
