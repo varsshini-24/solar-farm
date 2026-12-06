@@ -47,6 +47,7 @@
             <span class="hud-stat">Score <strong id="hud-score">0</strong></span>
           </div>
           <div class="hud-actions">
+            <button id="btn-pause" class="btn btn-small" type="button" aria-expanded="false" disabled>Pause</button>
             <button id="btn-restart" class="btn btn-small" type="button">Restart</button>
             <button id="btn-menu" class="btn btn-small" type="button">Menu</button>
           </div>
@@ -255,6 +256,19 @@
               <div id="transition-bar-fill" class="transition-bar-fill"></div>
             </div>
             <p class="transition-sub">Opening setup mode…</p>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="overlay-pause" class="overlay-panel hidden" aria-label="Game paused" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <div class="panel-box pause-box">
+            <h2 id="pause-title">Game Paused</h2>
+            <p id="pause-meta" class="pause-meta">Level 1 · Time left 0:45</p>
+            <div class="pause-buttons">
+              <button id="btn-pause-resume" class="btn btn-primary" type="button">Resume</button>
+              <button id="btn-pause-restart" class="btn" type="button">Restart Level</button>
+              <button id="btn-pause-menu" class="btn" type="button">Main Menu</button>
+            </div>
           </div>
         </section>
 

@@ -23,6 +23,7 @@
   const overlayLevels = document.getElementById("overlay-levels");
   const overlayHelp = document.getElementById("overlay-help");
   const overlayResult = document.getElementById("overlay-result");
+  const overlayPause = document.getElementById("overlay-pause");
   const overlayTransition = document.getElementById("overlay-transition");
 
   const loadingScreen = document.getElementById("loading-screen");
@@ -38,6 +39,11 @@
   const btnPlay = document.getElementById("btn-play");
   const btnHowToPlay = document.getElementById("btn-how-to-play");
   const btnHelpBack = document.getElementById("btn-help-back");
+  const btnPause = document.getElementById("btn-pause");
+  const pauseMeta = document.getElementById("pause-meta");
+  const btnPauseResume = document.getElementById("btn-pause-resume");
+  const btnPauseRestart = document.getElementById("btn-pause-restart");
+  const btnPauseMenu = document.getElementById("btn-pause-menu");
 
   const hudLevel = document.getElementById("hud-level");
   const hudSun = document.getElementById("hud-sun");
@@ -83,6 +89,7 @@
   const state = {
     screen: "menu", // 'menu' | 'playing'
     phase: "setup", // 'setup' | 'running' | 'won' | 'lost'
+    paused: false,
     isBooting: true,
     isTransitioning: false,
     transitionTimer: null,
@@ -192,6 +199,7 @@
       batteries: level.budget.batteries
     };
     state.tool = "panel";
+    state.paused = false;
     state.movingItem = null;
     state.hoverTile = null;
     state.actionFeedback = null;
@@ -508,6 +516,9 @@
   // =========================================================================
 
   function updateSimulation(dt) {
+    if (state.paused) {
+      return;
+    }
     state.animTime += dt;
 
     if (state.screen !== "playing" || state.phase !== "running") {
@@ -590,6 +601,7 @@
   }
 
   function finishLevel(won) {
+    state.paused = false;
     state.phase = won ? "won" : "lost";
     const levelId = state.level.id;
     const finalScore = Math.round(state.scoreFloat);
@@ -613,6 +625,7 @@
   // =========================================================================
 
   function setTool(toolName) {
+    if (state.paused) return;
     if (state.movingItem && toolName !== "move") {
       // Cancel pending move cleanly
       state.movingItem = null;
@@ -646,7 +659,7 @@
   }
 
   function handleCanvasAction(col, row, isRightClick, isTouch) {
-    if (state.screen !== "playing") return;
+    if (state.screen !== "playing" || state.paused) return;
     if (state.phase === "won" || state.phase === "lost") return;
 
     if (isRightClick) {
@@ -759,7 +772,7 @@
   }
 
   function startShift() {
-    if (state.screen !== "playing" || state.phase !== "setup") return;
+    if (state.screen !== "playing" || state.phase !== "setup" || state.paused) return;
     state.phase = "running";
     evaluateGridMetrics();
     updateUI();
@@ -1029,7 +1042,9 @@
       state.phase === "setup" &&
       (!state.actionFeedback || state.animTime >= state.actionFeedback.until || state.actionFeedback.tone === "info");
 
-    if (state.actionFeedback && state.animTime < state.actionFeedback.until && !showLevel1Tutorial) {
+    if (state.paused) {
+      hudStatus.textContent = "Paused — press Resume or Esc to continue.";
+    } else if (state.actionFeedback && state.animTime < state.actionFeedback.until && !showLevel1Tutorial) {
       if (state.actionFeedback.tone === "warning") hudStatus.classList.add("is-warning");
       else if (state.actionFeedback.tone === "shortage") hudStatus.classList.add("is-shortage");
       hudStatus.textContent = state.actionFeedback.text;
@@ -1073,7 +1088,12 @@
       }
     });
 
-    btnStartShift.disabled = state.phase !== "setup";
+    if (btnPause) {
+      btnPause.disabled = state.phase !== "running";
+      btnPause.setAttribute("aria-expanded", state.paused ? "true" : "false");
+    }
+
+    btnStartShift.disabled = state.phase !== "setup" || state.paused;
     btnStartShift.textContent = state.phase === "setup" ? "Start" : (state.phase === "running" ? "Running" : "Ended");
 
     const toolInfo = getToolInstruction();
@@ -1092,7 +1112,7 @@
       appShellEl.classList.toggle("is-level-select", el === overlayLevels);
       appShellEl.classList.toggle("is-help-screen", el === overlayHelp);
     }
-    [overlayMenu, overlayLevels, overlayHelp, overlayResult, overlayTransition].forEach(function (panel) {
+    [overlayMenu, overlayLevels, overlayHelp, overlayResult, overlayPause, overlayTransition].forEach(function (panel) {
       panel.classList.toggle("hidden", panel !== el);
     });
   }
@@ -1153,7 +1173,30 @@
     }, 1050);
   }
 
+  function pauseGame() {
+    if (state.screen !== "playing" || state.phase !== "running" || state.paused) return;
+    state.paused = true;
+    state.hoverTile = null;
+    if (pauseMeta && state.level) {
+      pauseMeta.textContent =
+        "Level " + state.level.id + ": " + state.level.name + " · Time left " + formatTime(state.level.duration - state.elapsed);
+    }
+    showOnlyOverlay(overlayPause);
+    updateUI();
+    if (btnPauseResume) btnPauseResume.focus();
+  }
+
+  function resumeGame() {
+    if (!state.paused) return;
+    state.paused = false;
+    state.lastTickTime = performance.now();
+    showOnlyOverlay(null);
+    updateUI();
+    if (btnPause && !btnPause.disabled) btnPause.focus();
+  }
+
   function openMainMenu() {
+    state.paused = false;
     clearPendingTransition();
     // Ensure loading overlay is never left stuck when returning to menu
     if (!state.isBooting && loadingScreen) {
@@ -2131,7 +2174,7 @@
   }
 
   canvas.addEventListener("pointermove", function (e) {
-    if (e.pointerType === "touch") return;
+    if (e.pointerType === "touch" || state.paused) return;
     state.hoverTile = pointerToTile(e.clientX, e.clientY);
     updateHoverReadout();
   });
@@ -2142,6 +2185,7 @@
   });
 
   canvas.addEventListener("pointerdown", function (e) {
+    if (state.paused) return;
     const tile = pointerToTile(e.clientX, e.clientY);
     if (!tile) return;
     const isTouch = e.pointerType === "touch";
@@ -2162,12 +2206,37 @@
 
   btnStartShift.addEventListener("click", startShift);
 
+  if (btnPause) {
+    btnPause.addEventListener("click", function () {
+      if (state.paused) resumeGame();
+      else pauseGame();
+    });
+  }
+
+  btnPauseResume.addEventListener("click", resumeGame);
+  btnPauseRestart.addEventListener("click", function () {
+    state.paused = false;
+    clearPendingTransition();
+    loadLevel(state.levelIndex, false);
+  });
+  btnPauseMenu.addEventListener("click", openMainMenu);
+
+  document.addEventListener("focusin", function (e) {
+    if (state.paused && overlayPause && !overlayPause.contains(e.target)) {
+      if (btnPauseResume) btnPauseResume.focus();
+    }
+  });
+
   document.getElementById("btn-restart").addEventListener("click", function () {
+    if (state.paused) return;
     clearPendingTransition();
     loadLevel(state.levelIndex, false);
   });
 
-  document.getElementById("btn-menu").addEventListener("click", openMainMenu);
+  document.getElementById("btn-menu").addEventListener("click", function () {
+    if (state.paused) return;
+    openMainMenu();
+  });
 
   btnContinue.addEventListener("click", function () {
     const startIdx = Math.min(saveData.unlockedLevel - 1, LEVELS.length - 1);
@@ -2222,13 +2291,38 @@
       return;
     }
     if (state.screen !== "playing") return;
+    if (state.paused) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        resumeGame();
+        return;
+      }
+      if (e.key === "Tab") {
+        const focusables = [btnPauseResume, btnPauseRestart, btnPauseMenu];
+        const idx = focusables.indexOf(document.activeElement);
+        e.preventDefault();
+        if (e.shiftKey) {
+          const prev = idx <= 0 ? focusables.length - 1 : idx - 1;
+          focusables[prev].focus();
+        } else {
+          const next = idx === -1 || idx >= focusables.length - 1 ? 0 : idx + 1;
+          focusables[next].focus();
+        }
+      }
+      return;
+    }
     if (e.key === "1") setTool("panel");
     else if (e.key === "2") setTool("battery");
     else if (e.key === "3") setTool("move");
     else if (e.key === "4") setTool("remove");
     else if (e.key === "Escape") {
-      state.movingItem = null;
-      updateUI();
+      if (state.movingItem) {
+        state.movingItem = null;
+        updateUI();
+      } else if (state.phase === "running") {
+        e.preventDefault();
+        pauseGame();
+      }
     } else if ((e.key === " " || e.key === "Enter") && state.phase === "setup") {
       e.preventDefault();
       startShift();

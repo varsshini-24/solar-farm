@@ -913,6 +913,60 @@ html, body {
   }
 }
 
+.pause-box {
+  max-width: 310px;
+  background-color: #fbf7ea;
+  border: 3px solid var(--border);
+  box-shadow: 5px 5px 0 var(--border);
+  text-align: center;
+}
+
+.pause-box h2 {
+  color: #1f4227;
+}
+
+.pause-meta {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #264158;
+  background-color: #d8effc;
+  border: 1px solid #385d7c;
+  padding: 5px 8px;
+}
+
+.pause-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.pause-buttons .btn {
+  min-height: 44px;
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+.pause-buttons .btn:not(.btn-primary) {
+  background-color: #e4f3fc;
+  color: #1f4227;
+}
+
+.pause-buttons .btn:not(.btn-primary):hover:not(:disabled) {
+  background-color: #bfe3f8;
+}
+
+.pause-buttons .btn:focus-visible {
+  outline: 3px solid #264158;
+  outline-offset: 2px;
+}
+
+.pause-buttons .btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--border);
+}
+
 .result-reason {
   margin: 0;
   font-size: 0.88rem;
