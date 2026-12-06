@@ -40,10 +40,10 @@
         <div class="hud-row hud-top">
           <div class="hud-title-group">
             <span id="hud-level" class="hud-level">Level 1: First Light</span>
-            <span id="hud-sun" class="hud-stat">Sun 100%</span>
+            <span class="hud-timer-pill">Time <strong id="hud-time">0:45</strong></span>
           </div>
-          <div class="hud-metrics">
-            <span class="hud-stat">Time <strong id="hud-time">0:45</strong></span>
+          <div class="hud-secondary-group">
+            <span class="hud-stat">Sun <strong id="hud-sun">100%</strong></span>
             <span class="hud-stat">Score <strong id="hud-score">0</strong></span>
           </div>
           <div class="hud-actions">
@@ -52,24 +52,34 @@
           </div>
         </div>
 
-        <div class="hud-row hud-bars">
-          <!-- Power & Demand Bar -->
-          <div class="meter-block meter-demand">
-            <div class="meter-header">
-              <span>Supply <strong id="hud-gen">0 kW</strong> / Demand <strong id="hud-demand">0 kW</strong></span>
-              <span id="hud-next-demand" class="next-demand">Next: --</span>
+        <!-- Primary Readout: Supply vs. Demand -->
+        <div class="hud-supply-card">
+          <div class="supply-header">
+            <div class="supply-readout">
+              <span id="hud-supply-label" class="supply-label">Solar supply</span>
+              <strong id="hud-gen" class="supply-number">0 kW</strong>
+              <span class="supply-sep">/</span>
+              <span class="demand-label">Demand</span>
+              <strong id="hud-demand" class="supply-number">0 kW</strong>
             </div>
-            <div class="bar-track bar-demand-track" aria-label="Demand and supply meter">
-              <div id="bar-demand" class="bar-fill bar-demand-fill"></div>
-              <div id="marker-supply" class="bar-marker marker-supply" title="Current supply"></div>
-              <div id="marker-next-demand" class="bar-marker marker-next" title="Next demand level"></div>
-            </div>
+            <span id="hud-supply-status" class="supply-status is-met">Demand met</span>
           </div>
 
-          <!-- Battery Storage -->
-          <div class="meter-block">
+          <div class="bar-track bar-supply-track" aria-label="Supply versus demand meter">
+            <div id="bar-supply" class="bar-fill bar-supply-fill"></div>
+            <div id="bar-solar" class="bar-fill bar-solar-fill"></div>
+            <div id="marker-demand" class="bar-marker marker-demand" title="Current demand"></div>
+            <div id="marker-next-demand" class="bar-marker marker-next" title="Next demand level"></div>
+          </div>
+
+          <div id="hud-next-demand" class="next-demand">Demand rises to 28 kW in 20s.</div>
+        </div>
+
+        <!-- Separate Battery Charge & Blackout Risk Meters -->
+        <div class="hud-meters">
+          <div class="meter-block meter-battery">
             <div class="meter-header">
-              <span>Battery</span>
+              <span>Battery Charge</span>
               <strong id="hud-battery">0 / 0 kWh</strong>
             </div>
             <div class="bar-track">
@@ -77,10 +87,9 @@
             </div>
           </div>
 
-          <!-- Blackout Meter -->
-          <div class="meter-block">
+          <div class="meter-block meter-blackout">
             <div class="meter-header">
-              <span>Blackout</span>
+              <span>Blackout Risk</span>
               <strong id="hud-blackout">0%</strong>
             </div>
             <div class="bar-track">

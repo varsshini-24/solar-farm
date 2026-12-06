@@ -51,14 +51,15 @@ html, body {
   gap: 8px;
 }
 
-/* HUD */
+/* HUD (Phase 3 Redesign) */
 .hud {
-  background-color: var(--cream);
+  background-color: #fbf7ea;
   border: 2px solid var(--border);
-  padding: 8px 10px;
+  padding: 6px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  color: #1f4227;
 }
 
 .hud-row {
@@ -69,31 +70,59 @@ html, body {
   flex-wrap: wrap;
 }
 
+.hud-top {
+  padding-bottom: 5px;
+  border-bottom: 2px solid #d9d0b8;
+}
+
 .hud-title-group {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .hud-level {
-  font-weight: 700;
-  font-size: 0.95rem;
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: #1f4227;
 }
 
-.hud-metrics {
+.hud-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background-color: #d8effc;
+  border: 2px solid var(--border);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #1f4227;
+}
+
+.hud-timer-pill strong {
+  font-size: 0.94rem;
+  color: #1f4227;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-secondary-group {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 0.9rem;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .hud-stat {
-  font-size: 0.88rem;
-  color: var(--muted-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #46604b;
 }
 
 .hud-stat strong {
-  color: var(--ink);
+  color: #1f4227;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .hud-actions {
@@ -101,9 +130,80 @@ html, body {
   gap: 6px;
 }
 
-.hud-bars {
+/* Primary Supply vs. Demand Card */
+.hud-supply-card {
+  background-color: #f4ebd4;
+  border: 2px solid var(--border);
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.supply-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.supply-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  color: #2f5236;
+}
+
+.supply-label,
+.demand-label {
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.supply-number {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #1f4227;
+  font-variant-numeric: tabular-nums;
+}
+
+.supply-sep {
+  font-weight: 700;
+  color: #5b7260;
+}
+
+.supply-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 2px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.supply-status.is-met {
+  background-color: #d7e8d2;
+  color: #1f4227;
+}
+
+.supply-status.is-battery {
+  background-color: #fbeaa6;
+  color: #4d3800;
+}
+
+.supply-status.is-short {
+  background-color: #f4cfc9;
+  color: #6b1d15;
+  border-color: #8c2d23;
+}
+
+.hud-meters {
   display: grid;
-  grid-template-columns: 2fr 1.2fr 1.2fr;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
   align-items: end;
 }
@@ -112,6 +212,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
 }
 
 .meter-header {
@@ -119,26 +220,34 @@ html, body {
   justify-content: space-between;
   align-items: baseline;
   gap: 6px;
-  font-size: 0.78rem;
-  color: var(--muted-ink);
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #2f5236;
 }
 
 .meter-header strong {
-  color: var(--ink);
+  color: #1f4227;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .next-demand {
-  font-size: 0.75rem;
-  color: var(--blue-dark);
-  font-weight: 600;
+  font-size: 0.78rem;
+  color: #264158;
+  font-weight: 700;
 }
 
 .bar-track {
   position: relative;
-  height: 14px;
-  background-color: var(--cream-dark);
+  height: 12px;
+  background-color: #e6dec8;
   border: 2px solid var(--border);
   overflow: hidden;
+}
+
+.bar-supply-track {
+  height: 18px;
+  background-color: #fbf7ea;
 }
 
 .bar-fill {
@@ -147,12 +256,26 @@ html, body {
   transition: width 0.1s linear;
 }
 
-.bar-demand-fill {
-  background-color: var(--blue);
+.bar-supply-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background-color: #f2c94c;
+  z-index: 1;
+}
+
+.bar-solar-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background-color: #3a7346;
+  z-index: 2;
 }
 
 .bar-battery-fill {
-  background-color: var(--green);
+  background-color: #3a7346;
 }
 
 .bar-blackout-fill {
@@ -163,37 +286,40 @@ html, body {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 3px;
   pointer-events: none;
 }
 
-.marker-supply {
-  background-color: #7cc47f;
-  border-left: 1px solid var(--ink);
-  border-right: 1px solid var(--ink);
+.marker-demand {
+  width: 5px;
+  background-color: #1f4227;
+  border-left: 1px solid #fbf7ea;
+  border-right: 1px solid #fbf7ea;
+  z-index: 4;
 }
 
 .marker-next {
   background-color: #d99b26;
   width: 2px;
+  z-index: 3;
 }
 
 .hud-status {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   padding: 4px 8px;
-  background-color: var(--green-light);
-  border: 1px solid var(--green-dark);
-  color: var(--ink);
+  background-color: #d8effc;
+  border: 1px solid #385d7c;
+  color: #1f4227;
   font-weight: 600;
 }
 
 .hud-status.is-warning {
-  background-color: var(--amber-light);
-  border-color: var(--amber);
+  background-color: #fbeaa6;
+  border-color: #b37428;
+  color: #4d3800;
 }
 
 .hud-status.is-shortage {
-  background-color: var(--red-light);
+  background-color: #f4cfc9;
   border-color: var(--red);
   color: #5b1b14;
 }
@@ -660,12 +786,91 @@ html, body {
   }
 
   .hud {
-    padding: 6px 8px;
+    padding: 5px 7px;
+    gap: 4px;
   }
 
-  .hud-bars {
-    grid-template-columns: 1fr;
+  .hud-top {
+    padding-bottom: 4px;
+    gap: 4px;
+  }
+
+  .hud-title-group {
     gap: 5px;
+  }
+
+  .hud-level {
+    font-size: 0.8rem;
+  }
+
+  .hud-timer-pill {
+    padding: 1px 5px;
+    font-size: 0.74rem;
+  }
+
+  .hud-timer-pill strong {
+    font-size: 0.82rem;
+  }
+
+  .hud-secondary-group {
+    order: 3;
+    width: 100%;
+    gap: 10px;
+  }
+
+  .hud-actions {
+    margin-left: auto;
+    gap: 4px;
+  }
+
+  .hud-actions .btn-small {
+    padding: 3px 6px;
+    font-size: 0.74rem;
+  }
+
+  .hud-supply-card {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+
+  .supply-readout {
+    font-size: 0.8rem;
+    gap: 4px;
+  }
+
+  .supply-label,
+  .demand-label {
+    font-size: 0.78rem;
+  }
+
+  .supply-number {
+    font-size: 0.96rem;
+  }
+
+  .supply-status {
+    font-size: 0.72rem;
+    padding: 1px 6px;
+  }
+
+  .bar-supply-track {
+    height: 15px;
+  }
+
+  .next-demand {
+    font-size: 0.72rem;
+  }
+
+  .hud-meters {
+    gap: 8px;
+  }
+
+  .meter-header {
+    font-size: 0.71rem;
+  }
+
+  .hud-status {
+    font-size: 0.74rem;
+    padding: 3px 6px;
   }
 
   .toolbar {

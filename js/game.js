@@ -43,13 +43,16 @@
   const hudScore = document.getElementById("hud-score");
   const hudGen = document.getElementById("hud-gen");
   const hudDemand = document.getElementById("hud-demand");
+  const hudSupplyLabel = document.getElementById("hud-supply-label");
+  const hudSupplyStatus = document.getElementById("hud-supply-status");
   const hudNextDemand = document.getElementById("hud-next-demand");
   const hudBattery = document.getElementById("hud-battery");
   const hudBlackout = document.getElementById("hud-blackout");
   const hudStatus = document.getElementById("hud-status");
 
-  const barDemand = document.getElementById("bar-demand");
-  const markerSupply = document.getElementById("marker-supply");
+  const barSupply = document.getElementById("bar-supply");
+  const barSolar = document.getElementById("bar-solar");
+  const markerDemand = document.getElementById("marker-demand");
   const markerNextDemand = document.getElementById("marker-next-demand");
   const barBattery = document.getElementById("bar-battery");
   const barBlackout = document.getElementById("bar-blackout");
@@ -95,6 +98,8 @@
     blackout: 0,     // 0..100
     animTime: 0,
     totalGenKw: 0,
+    batteryDischargeKw: 0,
+    unmetKw: 0,
     currentDemandKw: 0,
     demandLabel: "",
     nextDemand: null,
@@ -188,6 +193,8 @@
     state.elapsed = 0;
     state.scoreFloat = 0;
     state.blackout = 0;
+    state.batteryDischargeKw = 0;
+    state.unmetKw = 0;
     state.shortageReason = "";
     state.demandMet = true;
 
@@ -500,6 +507,7 @@
     if (state.screen !== "playing" || state.phase !== "running") {
       return;
     }
+    if (dt <= 0) return;
 
     const level = state.level;
     state.elapsed = Math.min(level.duration, state.elapsed + dt);
@@ -523,6 +531,8 @@
         surplusEnergy -= added;
       }
 
+      state.batteryDischargeKw = 0;
+      state.unmetKw = 0;
       state.demandMet = true;
       state.shortageReason = "";
       state.blackout = Math.max(0, state.blackout - CFG.BLACKOUT_RECOVER_RATE * dt);
@@ -542,15 +552,19 @@
         suppliedEnergy += drawn;
       }
 
-      const unmetKw = Math.max(0, deficitKw - suppliedEnergy / Math.max(dt, 0.0001));
+      const dischargedKw = suppliedEnergy / dt;
+      const unmetKw = Math.max(0, deficitKw - dischargedKw);
+      state.batteryDischargeKw = Math.round(dischargedKw * 10) / 10;
 
       if (unmetKw <= 0.2) {
         state.demandMet = true;
+        state.unmetKw = 0;
         state.shortageReason = "";
         state.blackout = Math.max(0, state.blackout - CFG.BLACKOUT_RECOVER_RATE * 0.6 * dt);
         state.scoreFloat += CFG.POINTS_PER_SECOND * dt;
       } else {
         state.demandMet = false;
+        state.unmetKw = Math.round(unmetKw * 10) / 10;
         const severity = Math.min(1, unmetKw / Math.max(1, state.currentDemandKw));
         const fillRate = CFG.BLACKOUT_FILL_BASE + CFG.BLACKOUT_FILL_SCALE * severity;
         state.blackout = Math.min(100, state.blackout + fillRate * dt);
@@ -807,28 +821,60 @@
 
     const level = state.level;
     hudLevel.textContent = "Level " + level.id + ": " + level.name;
-    hudSun.textContent = "Sun " + Math.round(state.sunFactor * 100) + "%";
+    hudSun.textContent = Math.round(state.sunFactor * 100) + "%";
     hudTime.textContent = formatTime(level.duration - state.elapsed);
     hudScore.textContent = String(Math.round(state.scoreFloat));
 
-    hudGen.textContent = formatKw(state.totalGenKw) + " kW";
+    const isDischarging = state.phase !== "setup" && state.batteryDischargeKw > 0.05;
+    const totalSupplyKw = isDischarging
+      ? Math.round((state.totalGenKw + state.batteryDischargeKw) * 10) / 10
+      : state.totalGenKw;
+
+    hudSupplyLabel.textContent = isDischarging ? "Total supply" : "Solar supply";
+    hudGen.textContent = formatKw(totalSupplyKw) + " kW";
     hudDemand.textContent = formatKw(state.currentDemandKw) + " kW";
 
+    hudSupplyStatus.className = "supply-status";
+    if (state.phase === "setup") {
+      const setupShort = Math.max(0, Math.round((state.currentDemandKw - state.totalGenKw) * 10) / 10);
+      if (setupShort > 0.2) {
+        hudSupplyStatus.classList.add("is-short");
+        hudSupplyStatus.textContent = "Short by " + formatKw(setupShort) + " kW";
+      } else {
+        hudSupplyStatus.classList.add("is-met");
+        hudSupplyStatus.textContent = "Demand met";
+      }
+    } else if (!state.demandMet) {
+      const shortKw = Math.max(0.1, state.unmetKw);
+      hudSupplyStatus.classList.add("is-short");
+      hudSupplyStatus.textContent = "Short by " + formatKw(shortKw) + " kW";
+    } else if (isDischarging) {
+      hudSupplyStatus.classList.add("is-battery");
+      hudSupplyStatus.textContent = "Using battery reserve";
+    } else {
+      hudSupplyStatus.classList.add("is-met");
+      hudSupplyStatus.textContent = "Demand met";
+    }
+
     const maxScale = getMaxScaleKw();
-    const demandPct = Math.min(100, (state.currentDemandKw / maxScale) * 100);
-    const supplyPct = Math.min(100, (state.totalGenKw / maxScale) * 100);
-    barDemand.style.width = demandPct + "%";
-    markerSupply.style.left = "calc(" + supplyPct + "% - 1.5px)";
+    const demandPct = Math.min(99, (state.currentDemandKw / maxScale) * 100);
+    const solarPct = Math.min(100, (state.totalGenKw / maxScale) * 100);
+    const supplyPct = Math.min(100, (totalSupplyKw / maxScale) * 100);
+    barSupply.style.width = supplyPct + "%";
+    barSolar.style.width = solarPct + "%";
+    markerDemand.style.left = "calc(" + demandPct + "% - 2px)";
 
     if (state.nextDemand) {
       const secsUntil = Math.max(0, Math.ceil(state.nextDemand.time - state.elapsed));
-      const arrow = state.nextDemand.demand > state.currentDemandKw ? "↑" : "↓";
-      hudNextDemand.textContent = "Next: " + state.nextDemand.demand + " kW in " + secsUntil + "s " + arrow;
+      const verb = state.nextDemand.demand > state.currentDemandKw
+        ? "rises to"
+        : (state.nextDemand.demand < state.currentDemandKw ? "drops to" : "holds at");
+      hudNextDemand.textContent = "Demand " + verb + " " + state.nextDemand.demand + " kW in " + secsUntil + "s.";
       const nextPct = Math.min(99, (state.nextDemand.demand / maxScale) * 100);
       markerNextDemand.style.left = nextPct + "%";
       markerNextDemand.classList.remove("hidden");
     } else {
-      hudNextDemand.textContent = "Final phase";
+      hudNextDemand.textContent = "Final demand phase — hold until timer ends.";
       markerNextDemand.classList.add("hidden");
     }
 
