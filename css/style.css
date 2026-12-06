@@ -967,26 +967,108 @@ html, body {
   box-shadow: 1px 1px 0 var(--border);
 }
 
+.result-box {
+  max-width: 390px;
+  background-color: #fbf7ea;
+  border: 3px solid var(--border);
+  box-shadow: 5px 5px 0 var(--border);
+}
+
+.result-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.result-kicker {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #3a7346;
+}
+
+.result-box.is-loss .result-kicker {
+  color: var(--red);
+}
+
+.result-box h2 {
+  color: #1f4227;
+  font-size: 1.25rem;
+}
+
 .result-reason {
   margin: 0;
   font-size: 0.88rem;
-  color: var(--ink);
+  color: #2f5236;
 }
 
 .result-scores {
-  background-color: var(--cream-dark);
-  border: 1px solid var(--border);
-  padding: 8px 10px;
-  font-size: 0.88rem;
+  background-color: #f4ebd4;
+  border: 2px solid var(--border);
+  padding: 9px 11px;
+  font-size: 0.9rem;
+  color: #1f4227;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+}
+
+.result-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.result-new-best {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background-color: #f2c94c;
+  color: #1f4227;
+  border: 2px solid var(--border);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
 }
 
 .replay-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.result-actions {
+  justify-content: flex-start;
+  margin-top: 2px;
+}
+
+.result-actions .btn {
+  flex: 1 1 auto;
+  min-height: 42px;
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+.result-actions .btn:not(.btn-primary) {
+  background-color: #e4f3fc;
+  color: #1f4227;
+}
+
+.result-actions .btn:not(.btn-primary):hover:not(:disabled) {
+  background-color: #bfe3f8;
+}
+
+.result-actions .btn:focus-visible {
+  outline: 3px solid #264158;
+  outline-offset: 2px;
+}
+
+.result-actions .btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--border);
 }
 
 .overlay-actions {

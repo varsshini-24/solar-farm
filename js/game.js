@@ -73,14 +73,18 @@
   const hoverText = document.getElementById("hover-text");
 
   const levelListEl = document.getElementById("level-list");
+  const resultBox = document.querySelector(".result-box");
+  const resultKicker = document.getElementById("result-kicker");
   const resultTitle = document.getElementById("result-title");
   const resultReason = document.getElementById("result-reason");
   const resultScore = document.getElementById("result-score");
+  const resultNewBest = document.getElementById("result-new-best");
   const resultBest = document.getElementById("result-best");
   const resultTotalRow = document.getElementById("result-total-row");
   const resultTotal = document.getElementById("result-total");
   const resultReplayList = document.getElementById("result-replay-list");
   const btnNextLevel = document.getElementById("btn-next-level");
+  const btnRetry = document.getElementById("btn-retry");
 
   // Persistent save data (restored during initialization sequence)
   let saveData = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0 } };
@@ -605,9 +609,11 @@
     state.phase = won ? "won" : "lost";
     const levelId = state.level.id;
     const finalScore = Math.round(state.scoreFloat);
+    const prevBest = saveData.bestScores[levelId] || 0;
+    const isNewBest = won && prevBest > 0 && finalScore > prevBest;
 
     if (won) {
-      if (finalScore > (saveData.bestScores[levelId] || 0)) {
+      if (finalScore > prevBest) {
         saveData.bestScores[levelId] = finalScore;
       }
       if (levelId >= saveData.unlockedLevel && levelId < LEVELS.length) {
@@ -616,7 +622,7 @@
       writeSave();
     }
 
-    showResultOverlay(won, finalScore);
+    showResultOverlay(won, finalScore, isNewBest);
     updateUI();
   }
 
@@ -1372,22 +1378,32 @@
     });
   }
 
-  function showResultOverlay(won, finalScore) {
+  function showResultOverlay(won, finalScore, isNewBest) {
     const lvl = state.level;
     const isCampaignComplete = won && lvl.id === LEVELS.length;
 
+    if (resultBox) {
+      resultBox.classList.toggle("is-loss", !won);
+    }
+
     if (isCampaignComplete) {
+      if (resultKicker) resultKicker.textContent = "All 3 Shifts Cleared";
       resultTitle.textContent = "Campaign Complete!";
       resultReason.textContent = "You balanced the Solar Farm grid across all three shifts.";
     } else if (won) {
-      resultTitle.textContent = "Level " + lvl.id + " Complete!";
+      if (resultKicker) resultKicker.textContent = "Level " + lvl.id + " Cleared";
+      resultTitle.textContent = lvl.name;
       resultReason.textContent = "Grid stayed online until the end of the shift.";
     } else {
+      if (resultKicker) resultKicker.textContent = "Level " + lvl.id + " · " + lvl.name;
       resultTitle.textContent = "Grid Blackout";
       resultReason.textContent = state.shortageReason || "Blackout meter reached 100% when demand exceeded supply.";
     }
 
     resultScore.textContent = String(finalScore);
+    if (resultNewBest) {
+      resultNewBest.classList.toggle("hidden", !isNewBest);
+    }
     resultBest.textContent = String(saveData.bestScores[lvl.id] || 0);
 
     if (isCampaignComplete) {
@@ -1420,6 +1436,10 @@
 
     const hasNext = won && lvl.id < LEVELS.length;
     btnNextLevel.classList.toggle("hidden", !hasNext);
+    if (btnRetry) {
+      btnRetry.textContent = won ? "Replay" : "Retry";
+      btnRetry.classList.toggle("btn-primary", !won);
+    }
     showOnlyOverlay(overlayResult);
   }
 

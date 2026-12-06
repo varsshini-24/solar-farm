@@ -273,20 +273,26 @@
         </section>
 
         <!-- End of Level / Campaign Overlay -->
-        <section id="overlay-result" class="overlay-panel hidden" aria-label="Level result">
+        <section id="overlay-result" class="overlay-panel hidden" aria-label="Level result" role="dialog" aria-modal="true" aria-labelledby="result-title">
           <div class="panel-box result-box">
-            <h2 id="result-title">Level Complete</h2>
+            <div class="result-header">
+              <span id="result-kicker" class="result-kicker">Shift Complete</span>
+              <h2 id="result-title">First Light</h2>
+            </div>
             <p id="result-reason" class="result-reason"></p>
             <div id="result-scores" class="result-scores">
-              <div>Level Score: <strong id="result-score">0</strong></div>
+              <div class="result-score-row">
+                <span>Final Score: <strong id="result-score">0</strong></span>
+                <span id="result-new-best" class="result-new-best hidden">New Best!</span>
+              </div>
               <div>Best Score: <strong id="result-best">0</strong></div>
               <div id="result-total-row" class="hidden">Campaign Total: <strong id="result-total">0</strong></div>
             </div>
             <div id="result-replay-list" class="replay-list hidden"></div>
-            <div class="overlay-actions">
+            <div class="overlay-actions result-actions">
               <button id="btn-next-level" class="btn btn-primary" type="button">Next Level</button>
-              <button id="btn-retry" class="btn" type="button">Retry</button>
-              <button id="btn-result-menu" class="btn" type="button">Menu</button>
+              <button id="btn-retry" class="btn" type="button">Replay</button>
+              <button id="btn-result-menu" class="btn" type="button">Main Menu</button>
             </div>
           </div>
         </section>
