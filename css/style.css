@@ -365,6 +365,11 @@ html, body {
   cursor: crosshair;
 }
 
+#farm-canvas:focus-visible {
+  outline: 3px solid #f2c94c;
+  outline-offset: -3px;
+}
+
 /* Overlays */
 .overlay-panel {
   position: absolute;

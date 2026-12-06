@@ -123,6 +123,8 @@
     tool: "panel",  // 'panel' | 'battery' | 'move' | 'remove'
     movingItem: null,
     hoverTile: null, // { col, row }
+    boardFocused: false,
+    keyboardTile: { col: 0, row: 0 },
     actionFeedback: null, // { text, tone, until }
     tapFeedback: null,    // { col, row, previewType, ok, connected, outOfBudget, reason, until }
     elapsed: 0,
@@ -318,6 +320,8 @@
     state.paused = false;
     state.movingItem = null;
     state.hoverTile = null;
+    state.boardFocused = false;
+    state.keyboardTile = { col: 0, row: 0 };
     state.actionFeedback = null;
     state.tapFeedback = null;
     state.elapsed = 0;
@@ -333,6 +337,7 @@
 
     if (isMenuPreview) {
       // Populate a small demo farm behind the main menu
+      canvas.setAttribute("tabindex", "-1");
       placeEquipmentDirect("panel", 2, 1);
       placeEquipmentDirect("panel", 4, 1);
       placeEquipmentDirect("battery", 2, 3);
@@ -341,6 +346,7 @@
     } else {
       state.screen = "playing";
       state.phase = "setup";
+      canvas.setAttribute("tabindex", "0");
       showOnlyOverlay(null);
       hudEl.classList.remove("hidden");
       toolbarEl.classList.remove("hidden");
@@ -1242,6 +1248,9 @@
     [overlayMenu, overlayLevels, overlayHelp, overlayResult, overlayPause, overlayTransition].forEach(function (panel) {
       panel.classList.toggle("hidden", panel !== el);
     });
+    if (canvas) {
+      canvas.setAttribute("tabindex", state.screen === "playing" && !el ? "0" : "-1");
+    }
   }
 
   function updateMenuButtons() {
@@ -1724,12 +1733,16 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // 8. Placement preview on hover or brief touch tap feedback (only during gameplay)
+    // 8. Placement preview on hover, keyboard tile cursor, or brief touch tap feedback (only during gameplay)
     if (state.screen === "playing" && (state.phase === "setup" || state.phase === "running")) {
-      if (state.hoverTile) {
-        drawHoverPreview(state.hoverTile.col, state.hoverTile.row);
+      const previewTile = state.hoverTile || (state.boardFocused ? state.keyboardTile : null);
+      if (previewTile) {
+        drawHoverPreview(previewTile.col, previewTile.row);
       } else if (state.tapFeedback && state.animTime < state.tapFeedback.until) {
         drawTapFeedbackPreview(state.tapFeedback);
+      }
+      if (state.boardFocused && !state.paused) {
+        drawKeyboardCursor(state.keyboardTile.col, state.keyboardTile.row);
       }
     }
 
@@ -2353,6 +2366,34 @@
     drawPlacementPreviewAt(col, row, previewType, check, outOfBudget, false);
   }
 
+  function drawKeyboardCursor(col, row) {
+    const s = CFG.TILE_SIZE;
+    const x = col * s;
+    const y = row * s;
+    const arm = 10;
+
+    // Crisp outer sunflower-yellow corner brackets so the keyboard tile cursor stays clear
+    ctx.fillStyle = "#264158";
+    ctx.fillRect(x + 1, y + 1, arm + 2, 4);
+    ctx.fillRect(x + 1, y + 1, 4, arm + 2);
+    ctx.fillRect(x + s - arm - 3, y + 1, arm + 2, 4);
+    ctx.fillRect(x + s - 5, y + 1, 4, arm + 2);
+    ctx.fillRect(x + 1, y + s - 5, arm + 2, 4);
+    ctx.fillRect(x + 1, y + s - arm - 3, 4, arm + 2);
+    ctx.fillRect(x + s - arm - 3, y + s - 5, arm + 2, 4);
+    ctx.fillRect(x + s - 5, y + s - arm - 3, 4, arm + 2);
+
+    ctx.fillStyle = "#f2c94c";
+    ctx.fillRect(x + 2, y + 2, arm, 2);
+    ctx.fillRect(x + 2, y + 2, 2, arm);
+    ctx.fillRect(x + s - arm - 2, y + 2, arm, 2);
+    ctx.fillRect(x + s - 4, y + 2, 2, arm);
+    ctx.fillRect(x + 2, y + s - 4, arm, 2);
+    ctx.fillRect(x + 2, y + s - arm - 2, 2, arm);
+    ctx.fillRect(x + s - arm - 2, y + s - 4, arm, 2);
+    ctx.fillRect(x + s - 4, y + s - arm - 2, 2, arm);
+  }
+
   function drawSunBadge() {
     const cx = canvas.width - 14;
     const cy = 14;
@@ -2391,14 +2432,17 @@
     return { col: col, row: row };
   }
 
+  let lastPointerWasTouch = false;
+
   canvas.addEventListener("pointermove", function (e) {
     if (e.pointerType === "touch" || state.paused) return;
+    lastPointerWasTouch = false;
     state.hoverTile = pointerToTile(e.clientX, e.clientY);
     updateHoverReadout();
   });
 
   canvas.addEventListener("pointerleave", function () {
-    state.hoverTile = null;
+    state.hoverTile = state.boardFocused ? state.keyboardTile : null;
     updateHoverReadout();
   });
 
@@ -2407,8 +2451,71 @@
     const tile = pointerToTile(e.clientX, e.clientY);
     if (!tile) return;
     const isTouch = e.pointerType === "touch";
-    state.hoverTile = isTouch ? null : tile;
+    lastPointerWasTouch = isTouch;
+    if (isTouch) {
+      state.boardFocused = false;
+      state.hoverTile = null;
+    } else {
+      state.keyboardTile = { col: tile.col, row: tile.row };
+      state.hoverTile = tile;
+    }
     handleCanvasAction(tile.col, tile.row, e.button === 2, isTouch);
+  });
+
+  canvas.addEventListener("focus", function () {
+    if (state.screen !== "playing" || state.paused || lastPointerWasTouch) return;
+    if (state.phase !== "setup" && state.phase !== "running") return;
+    state.boardFocused = true;
+    if (!state.keyboardTile) state.keyboardTile = { col: 0, row: 0 };
+    state.hoverTile = state.keyboardTile;
+    updateHoverReadout();
+  });
+
+  canvas.addEventListener("blur", function () {
+    state.boardFocused = false;
+    if (state.hoverTile === state.keyboardTile) {
+      state.hoverTile = null;
+      updateHoverReadout();
+    }
+  });
+
+  canvas.addEventListener("keydown", function (e) {
+    lastPointerWasTouch = false;
+    if (state.screen !== "playing" || state.paused) return;
+    if (state.phase !== "setup" && state.phase !== "running") return;
+
+    let col = state.keyboardTile ? state.keyboardTile.col : 0;
+    let row = state.keyboardTile ? state.keyboardTile.row : 0;
+    let moved = false;
+
+    if (e.key === "ArrowLeft") {
+      col = Math.max(0, col - 1);
+      moved = true;
+    } else if (e.key === "ArrowRight") {
+      col = Math.min(state.level.cols - 1, col + 1);
+      moved = true;
+    } else if (e.key === "ArrowUp") {
+      row = Math.max(0, row - 1);
+      moved = true;
+    } else if (e.key === "ArrowDown") {
+      row = Math.min(state.level.rows - 1, row + 1);
+      moved = true;
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      state.boardFocused = true;
+      state.hoverTile = state.keyboardTile;
+      handleCanvasAction(col, row, false, false);
+      return;
+    }
+
+    if (moved) {
+      e.preventDefault();
+      state.boardFocused = true;
+      state.keyboardTile = { col: col, row: row };
+      state.hoverTile = state.keyboardTile;
+      updateHoverReadout();
+    }
   });
 
   canvas.addEventListener("contextmenu", function (e) {
@@ -2553,6 +2660,7 @@
         pauseGame();
       }
     } else if ((e.key === " " || e.key === "Enter") && state.phase === "setup") {
+      if (e.target && e.target.tagName === "BUTTON") return;
       e.preventDefault();
       startShift();
     }

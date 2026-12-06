@@ -9,10 +9,11 @@ Open `index.html` directly in any modern web browser (Chrome, Edge, Firefox, or 
 ## Controls
 
 - **Select Tool:** Click or tap **Panel**, **Battery**, **Move**, or **Remove** below the farm (or press keys `1`–`4`).
-- **Place Equipment:** Hover or tap a tile to preview placement. Green indicates valid placement; red indicates a blocked tile; amber on a battery indicates it is not yet next to a panel or power line. Click or tap to place.
-- **Move Equipment:** Select **Move**, click or tap an existing unit to pick it up, then click or tap a valid destination tile. Press `Esc` or click the original tile to cancel.
-- **Remove Equipment:** Select **Remove** and click or tap a placed unit (or right-click on desktop) to return it to your budget.
-- **Start Shift:** Press **Start** (or `Space` / `Enter`) after setup to begin the level timer.
+- **Keyboard Board Controls:** Press `Tab` to move focus onto the farm grid (keeping normal `Tab` navigation across the HUD and toolbar). Use `ArrowUp`, `ArrowDown`, `ArrowLeft`, and `ArrowRight` to move the tile cursor, and press `Enter` or `Space` to place, move, or remove with the selected tool.
+- **Place Equipment:** Hover, tap, or focus a tile to preview placement. Green indicates valid placement; red indicates a blocked tile; amber on a battery indicates it is not yet next to a panel or power line. Click, tap, or press `Enter` / `Space` to place.
+- **Move Equipment:** Select **Move**, pick up an existing unit, then select a valid destination tile. Press `Esc` or select the original tile to cancel.
+- **Remove Equipment:** Select **Remove** and click, tap, or confirm on a placed unit (or right-click on desktop) to return it to your budget.
+- **Start, Pause & Sound:** Press **Start** (or `Space` / `Enter` when the board or another button isn't focused) to begin the shift. Press **Pause** or `Esc` during a shift to pause/resume, and use **Sound: On/Off** to toggle audio cues.
 
 ## How Sunlight, Clouds, and Batteries Affect the Grid
 
