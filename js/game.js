@@ -83,11 +83,13 @@
   const resultScore = document.getElementById("result-score");
   const resultNewBest = document.getElementById("result-new-best");
   const resultBest = document.getElementById("result-best");
+  const resultCampaignList = document.getElementById("result-campaign-list");
   const resultTotalRow = document.getElementById("result-total-row");
   const resultTotal = document.getElementById("result-total");
   const resultReplayList = document.getElementById("result-replay-list");
   const btnNextLevel = document.getElementById("btn-next-level");
   const btnRetry = document.getElementById("btn-retry");
+  const btnResultMenu = document.getElementById("btn-result-menu");
 
   // Persistent save data (restored during initialization sequence)
   let saveData = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0 } };
@@ -1466,29 +1468,45 @@
     resultBest.textContent = String(saveData.bestScores[lvl.id] || 0);
 
     if (isCampaignComplete) {
-      const total =
-        (saveData.bestScores[1] || 0) +
-        (saveData.bestScores[2] || 0) +
-        (saveData.bestScores[3] || 0);
+      let total = 0;
+      if (resultCampaignList) {
+        resultCampaignList.innerHTML = "";
+        LEVELS.forEach(function (item) {
+          const itemBest = saveData.bestScores[item.id] || 0;
+          total += itemBest;
+          const row = document.createElement("div");
+          row.className = "campaign-row";
+          row.innerHTML =
+            "<span>" + item.id + ". " + item.name + "</span>" +
+            "<strong>" + itemBest + "</strong>";
+          resultCampaignList.appendChild(row);
+        });
+        resultCampaignList.classList.remove("hidden");
+      } else {
+        total =
+          (saveData.bestScores[1] || 0) +
+          (saveData.bestScores[2] || 0) +
+          (saveData.bestScores[3] || 0);
+      }
       resultTotal.textContent = String(total);
       resultTotalRow.classList.remove("hidden");
 
-      // Let player replay any unlocked level directly from Campaign Complete
+      // Let player replay any level directly from Campaign Complete
       resultReplayList.innerHTML = "";
       LEVELS.forEach(function (item, idx) {
-        if (item.id <= saveData.unlockedLevel) {
-          const rBtn = document.createElement("button");
-          rBtn.type = "button";
-          rBtn.className = "btn btn-small";
-          rBtn.textContent = "Replay L" + item.id;
-          rBtn.addEventListener("click", function () {
-            startLevelWithTransition(idx);
-          });
-          resultReplayList.appendChild(rBtn);
-        }
+        const rBtn = document.createElement("button");
+        rBtn.type = "button";
+        rBtn.className = "btn btn-small";
+        rBtn.textContent = "Replay L" + item.id;
+        rBtn.setAttribute("aria-label", "Replay Level " + item.id + ": " + item.name);
+        rBtn.addEventListener("click", function () {
+          startLevelWithTransition(idx);
+        });
+        resultReplayList.appendChild(rBtn);
       });
       resultReplayList.classList.remove("hidden");
     } else {
+      if (resultCampaignList) resultCampaignList.classList.add("hidden");
       resultTotalRow.classList.add("hidden");
       resultReplayList.classList.add("hidden");
     }
@@ -1496,8 +1514,12 @@
     const hasNext = won && lvl.id < LEVELS.length;
     btnNextLevel.classList.toggle("hidden", !hasNext);
     if (btnRetry) {
+      btnRetry.classList.toggle("hidden", isCampaignComplete);
       btnRetry.textContent = won ? "Replay" : "Retry";
       btnRetry.classList.toggle("btn-primary", !won);
+    }
+    if (btnResultMenu) {
+      btnResultMenu.classList.toggle("btn-primary", isCampaignComplete);
     }
     showOnlyOverlay(overlayResult);
   }

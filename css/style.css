@@ -1062,10 +1062,69 @@ html, body {
   letter-spacing: 0.03em;
 }
 
+.campaign-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid #cfc5aa;
+}
+
+.campaign-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: #2f5236;
+}
+
+.campaign-row strong {
+  color: #1f4227;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-total-row {
+  padding-top: 5px;
+  border-top: 2px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  color: #1f4227;
+}
+
 .replay-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.replay-list .btn {
+  flex: 1 1 auto;
+  min-height: 38px;
+  background-color: #e4f3fc;
+  color: #1f4227;
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--border);
+}
+
+.replay-list .btn:hover:not(:disabled) {
+  background-color: #bfe3f8;
+}
+
+@media (max-width: 600px) {
+  #overlay-result {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+  }
+
+  .result-box {
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+  }
 }
 
 .result-actions {
