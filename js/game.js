@@ -1922,6 +1922,35 @@
           "<rect x='123' y='43' width='12' height='8' fill='#222b24'/>" +
           "<rect x='124' y='44' width='10' height='6' fill='#4ec961'/>" +
         "</svg>"
+    },
+    4: {
+      description: "Use sunny basins on both sides of the shaded ridge to handle twin peaks.",
+      previewSvg:
+        "<svg viewBox='0 0 160 76' shape-rendering='crispEdges' aria-hidden='true'>" +
+          "<rect x='0' y='0' width='160' height='20' fill='#9ad4f5'/>" +
+          "<rect x='0' y='20' width='160' height='56' fill='#97bf73'/>" +
+          "<rect x='60' y='20' width='40' height='42' fill='#537264'/>" +
+          "<rect x='70' y='14' width='20' height='26' fill='#768083'/>" +
+          "<rect x='74' y='16' width='12' height='10' fill='#a3adb0'/>" +
+          "<rect x='4' y='22' width='14' height='14' fill='#768083'/>" +
+          "<rect x='142' y='22' width='14' height='14' fill='#768083'/>" +
+          "<rect x='22' y='28' width='26' height='18' fill='#e4eae8'/>" +
+          "<rect x='24' y='30' width='22' height='14' fill='#1b3654'/>" +
+          "<rect x='26' y='32' width='8' height='10' fill='#2f6ea8'/>" +
+          "<rect x='36' y='32' width='8' height='10' fill='#2f6ea8'/>" +
+          "<rect x='112' y='28' width='26' height='18' fill='#e4eae8'/>" +
+          "<rect x='114' y='30' width='22' height='14' fill='#1b3654'/>" +
+          "<rect x='116' y='32' width='8' height='10' fill='#2f6ea8'/>" +
+          "<rect x='126' y='32' width='8' height='10' fill='#2f6ea8'/>" +
+          "<rect x='18' y='62' width='124' height='4' fill='#2b4254'/>" +
+          "<rect x='18' y='63' width='124' height='2' fill='#7ec4ec'/>" +
+          "<rect x='50' y='50' width='16' height='18' fill='#cfd6d9'/>" +
+          "<rect x='52' y='54' width='12' height='5' fill='#222b24'/>" +
+          "<rect x='53' y='55' width='10' height='3' fill='#4ec961'/>" +
+          "<rect x='94' y='50' width='16' height='18' fill='#cfd6d9'/>" +
+          "<rect x='96' y='54' width='12' height='5' fill='#222b24'/>" +
+          "<rect x='97' y='55' width='10' height='3' fill='#4ec961'/>" +
+        "</svg>"
     }
   };
 

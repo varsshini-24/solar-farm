@@ -175,5 +175,38 @@ window.LEVELS = [
       { time: 58, demand: 28, label: "Closing load" }
     ],
     tutorial: false
+  },
+
+  {
+    id: 4,
+    name: "Broken Ridge",
+    subtitle: "Bridge twin sunny basins across a shaded rocky ridge",
+    tip: "Broken Ridge — Place sunny panels across both regions and tuck batteries beside the power line.",
+    duration: 45,
+    cols: 8,
+    rows: 6,
+    budget: {
+      panels: 5,
+      batteries: 2
+    },
+    map: [
+      "RRsssRRR",
+      "R..sR..R",
+      "RRsRsRRR",
+      "RRsRsRsR",
+      "R.ssRs.R",
+      "RppHpppR"
+    ],
+    sunlightCurve: [
+      { time: 0, factor: 1.0 }
+    ],
+    clouds: [],
+    demandSchedule: [
+      { time: 0,  demand: 34, label: "Morning baseline" },
+      { time: 15, demand: 62, label: "Ridge crossing peak" },
+      { time: 27, demand: 36, label: "Mid-shift recharge" },
+      { time: 37, demand: 60, label: "Twin basin surge" }
+    ],
+    tutorial: false
   }
 ];
