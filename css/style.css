@@ -2249,3 +2249,30 @@ html, body {
     padding: 5px 8px;
   }
 }
+
+/* =========================================================================
+   Phase 22: Reduced Motion Support
+   ========================================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .sunrise-sun {
+    animation: none !important;
+  }
+
+  .btn:active:not(:disabled),
+  .tool-btn:active:not(:disabled),
+  .start-btn:active:not(:disabled),
+  .level-card:hover:not(:disabled),
+  .level-card:active:not(:disabled) {
+    transform: none !important;
+  }
+}

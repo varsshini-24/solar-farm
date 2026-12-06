@@ -10,6 +10,13 @@
   const CFG = window.GAME_CONFIG;
   const LEVELS = window.LEVELS;
   const SAVE_KEY = "solar_farm_g0295_save_v1";
+  const reducedMotionQuery = typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : null;
+
+  function prefersReducedMotion() {
+    return !!(reducedMotionQuery && reducedMotionQuery.matches);
+  }
 
   // DOM References
   const canvas = document.getElementById("farm-canvas");
@@ -1713,10 +1720,10 @@
     transitionBarFill.style.width = "0%";
     showOnlyOverlay(overlayTransition);
 
-    // Kick off smooth bar animation on next frame
+    // Kick off smooth bar animation on next frame unless reduced motion is preferred
     window.requestAnimationFrame(function () {
       window.requestAnimationFrame(function () {
-        transitionBarFill.style.transition = "width 0.95s linear";
+        transitionBarFill.style.transition = prefersReducedMotion() ? "none" : "width 0.95s linear";
         transitionBarFill.style.width = "100%";
       });
     });
@@ -2344,7 +2351,7 @@
     ctx.fillRect(x + 41, y + 38, 3, 10);
 
     // Small amber station light
-    const pulseOn = Math.floor(state.animTime * 3) % 2 === 0;
+    const pulseOn = prefersReducedMotion() ? true : (Math.floor(state.animTime * 3) % 2 === 0);
     ctx.fillStyle = "#2c382e";
     ctx.fillRect(x + 40, y + 16, 8, 8);
     ctx.fillStyle = pulseOn ? "#f5b82e" : "#d9921e";
@@ -2449,8 +2456,8 @@
       }
     }
 
-    // Animated sun glint when producing high output
-    if (outputKw >= 8) {
+    // Animated sun glint when producing high output (suppressed under reduced motion)
+    if (!prefersReducedMotion() && outputKw >= 8) {
       const glintStep = Math.floor(state.animTime * 2 + col) % 4;
       if (glintStep === 0) {
         ctx.fillStyle = "#bae2fc";
@@ -2524,7 +2531,7 @@
   function drawPowerFlowPulses() {
     if (state.totalGenKw <= 0 && state.phase === "setup") return;
     const s = CFG.TILE_SIZE;
-    const pulse = (state.animTime * 1.4) % 1;
+    const pulse = prefersReducedMotion() ? 0.5 : ((state.animTime * 1.4) % 1);
 
     ctx.fillStyle = "#f5e37d";
     for (let i = 0; i < state.equipment.length; i++) {
@@ -2555,7 +2562,7 @@
 
   function drawCloudWarnings(s) {
     if (state.warningLanes.length === 0) return;
-    const pulse = Math.floor(state.animTime * 4) % 2 === 0;
+    const pulse = prefersReducedMotion() ? true : (Math.floor(state.animTime * 4) % 2 === 0);
 
     for (let i = 0; i < state.warningLanes.length; i++) {
       const w = state.warningLanes[i];
@@ -2863,7 +2870,7 @@
   function drawSunBadge() {
     const cx = canvas.width - 14;
     const cy = 14;
-    const ray = Math.floor(state.animTime * 2) % 2;
+    const ray = prefersReducedMotion() ? 1 : (Math.floor(state.animTime * 2) % 2);
 
     ctx.fillStyle = state.sunFactor >= 0.85 ? "#f2c94c" : "#e39542";
     ctx.fillRect(cx - 5, cy - 5, 10, 10);
