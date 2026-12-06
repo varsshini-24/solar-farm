@@ -115,7 +115,7 @@
   const btnResultMenu = document.getElementById("btn-result-menu");
 
   // Persistent save data (restored during initialization sequence)
-  let saveData = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0 }, soundEnabled: true };
+  let saveData = { unlockedLevel: 1, bestScores: {}, soundEnabled: true };
 
   // Web Audio sound effects (lazy-initialized after first user input)
   let audioCtx = null;
@@ -283,8 +283,9 @@
 
   function createDefaultSave() {
     const scores = {};
-    for (let i = 0; i < LEVELS.length; i++) {
-      scores[LEVELS[i].id] = 0;
+    const list = Array.isArray(LEVELS) ? LEVELS : [];
+    for (let i = 0; i < list.length; i++) {
+      scores[list[i].id] = 0;
     }
     return { unlockedLevel: 1, bestScores: scores, soundEnabled: true };
   }
@@ -295,16 +296,18 @@
       return clean;
     }
 
+    const list = Array.isArray(LEVELS) ? LEVELS : [];
+    const maxUnlocked = Math.max(1, list.length);
     const unlockedRaw = rawObj.unlockedLevel;
     const unlockedNum = typeof unlockedRaw === "number" ? unlockedRaw : Number(unlockedRaw);
     if (typeof unlockedRaw !== "boolean" && Number.isFinite(unlockedNum)) {
-      clean.unlockedLevel = Math.max(1, Math.min(LEVELS.length, Math.floor(unlockedNum)));
+      clean.unlockedLevel = Math.max(1, Math.min(maxUnlocked, Math.floor(unlockedNum)));
     }
 
     const rawScores = rawObj.bestScores;
     if (rawScores && typeof rawScores === "object" && !Array.isArray(rawScores)) {
-      for (let i = 0; i < LEVELS.length; i++) {
-        const lvlId = LEVELS[i].id;
+      for (let i = 0; i < list.length; i++) {
+        const lvlId = list[i].id;
         const val = rawScores[lvlId];
         if (typeof val === "boolean" || val === null || val === "") continue;
         const num = typeof val === "number" ? val : Number(val);
@@ -940,8 +943,9 @@
       if (finalScore > prevBest) {
         saveData.bestScores[levelId] = finalScore;
       }
-      if (levelId >= saveData.unlockedLevel && levelId < LEVELS.length) {
-        saveData.unlockedLevel = levelId + 1;
+      const nextUnlock = state.levelIndex + 2;
+      if (nextUnlock <= LEVELS.length && nextUnlock > saveData.unlockedLevel) {
+        saveData.unlockedLevel = nextUnlock;
       }
       writeSave();
     }
@@ -1720,11 +1724,18 @@
     }
   }
 
+  function getContinueLevelIndex() {
+    if (!Array.isArray(LEVELS) || LEVELS.length === 0) return 0;
+    return Math.max(0, Math.min(LEVELS.length - 1, saveData.unlockedLevel - 1));
+  }
+
   function updateMenuButtons() {
-    const hasProgress = saveData.unlockedLevel > 1;
+    const continueIdx = getContinueLevelIndex();
+    const hasProgress = saveData.unlockedLevel > 1 && LEVELS.length > 1;
     btnContinue.classList.toggle("hidden", !hasProgress);
     if (hasProgress) {
-      btnContinue.textContent = "Continue (Level " + saveData.unlockedLevel + ")";
+      const targetLvl = LEVELS[continueIdx] || LEVELS[0];
+      btnContinue.textContent = "Continue (Level " + targetLvl.id + ")";
       btnContinue.classList.add("btn-primary");
       btnPlay.classList.remove("btn-primary");
     } else {
@@ -1914,15 +1925,40 @@
     }
   };
 
+  function buildFallbackCardPreviewSvg() {
+    return (
+      "<svg viewBox='0 0 160 76' shape-rendering='crispEdges' aria-hidden='true'>" +
+        "<rect x='0' y='0' width='160' height='22' fill='#9ad4f5'/>" +
+        "<rect x='132' y='4' width='14' height='14' fill='#f2c94c'/>" +
+        "<rect x='0' y='22' width='160' height='54' fill='#97bf73'/>" +
+        "<rect x='22' y='34' width='26' height='18' fill='#e4eae8'/>" +
+        "<rect x='24' y='36' width='22' height='14' fill='#1b3654'/>" +
+        "<rect x='26' y='38' width='8' height='10' fill='#2f6ea8'/>" +
+        "<rect x='36' y='38' width='8' height='10' fill='#2f6ea8'/>" +
+        "<rect x='66' y='34' width='26' height='18' fill='#e4eae8'/>" +
+        "<rect x='68' y='36' width='22' height='14' fill='#1b3654'/>" +
+        "<rect x='70' y='38' width='8' height='10' fill='#2f6ea8'/>" +
+        "<rect x='80' y='38' width='8' height='10' fill='#2f6ea8'/>" +
+        "<rect x='112' y='40' width='18' height='20' fill='#cfd6d9'/>" +
+        "<rect x='115' y='45' width='12' height='6' fill='#222b24'/>" +
+        "<rect x='116' y='46' width='10' height='4' fill='#4ec961'/>" +
+      "</svg>"
+    );
+  }
+
   function renderLevelSelect() {
     levelListEl.innerHTML = "";
     LEVELS.forEach(function (lvl, idx) {
-      const unlocked = lvl.id <= saveData.unlockedLevel;
+      const levelPos = idx + 1;
+      const unlocked = levelPos <= saveData.unlockedLevel;
       const best = saveData.bestScores[lvl.id] || 0;
-      const cleared = unlocked && (best > 0 || lvl.id < saveData.unlockedLevel);
+      const cleared = unlocked && (best > 0 || levelPos < saveData.unlockedLevel);
       const statusText = !unlocked ? "Locked" : (cleared ? "Cleared" : "Available");
       const statusClass = !unlocked ? "status-locked" : (cleared ? "status-cleared" : "status-available");
-      const meta = LEVEL_CARD_META[lvl.id] || { description: lvl.subtitle, previewSvg: "" };
+      const meta = LEVEL_CARD_META[lvl.id] || {
+        description: lvl.subtitle,
+        previewSvg: buildFallbackCardPreviewSvg()
+      };
 
       const card = document.createElement("button");
       card.type = "button";
@@ -1951,7 +1987,8 @@
       const footer = document.createElement("div");
       footer.className = "level-card-footer";
       if (!unlocked) {
-        footer.innerHTML = "<span class='level-card-lock-note'>Clear Level " + (lvl.id - 1) + " first</span>";
+        const prevLevelId = LEVELS[idx - 1] ? LEVELS[idx - 1].id : (lvl.id - 1);
+        footer.innerHTML = "<span class='level-card-lock-note'>Clear Level " + prevLevelId + " first</span>";
       } else {
         const leftHtml = best > 0
           ? "<span class='level-card-score'>Best: " + best + "</span>"
@@ -2018,18 +2055,26 @@
     return "Tip: Charge connected batteries during low demand so stored reserve covers peak loads.";
   }
 
+  function getCampaignTotalScore() {
+    let total = 0;
+    for (let i = 0; i < LEVELS.length; i++) {
+      total += saveData.bestScores[LEVELS[i].id] || 0;
+    }
+    return total;
+  }
+
   function showResultOverlay(won, finalScore, isNewBest) {
     const lvl = state.level;
-    const isCampaignComplete = won && lvl.id === LEVELS.length;
+    const isCampaignComplete = won && state.levelIndex === LEVELS.length - 1;
 
     if (resultBox) {
       resultBox.classList.toggle("is-loss", !won);
     }
 
     if (isCampaignComplete) {
-      if (resultKicker) resultKicker.textContent = "All 3 Shifts Cleared";
+      if (resultKicker) resultKicker.textContent = "All " + LEVELS.length + " Shifts Cleared";
       resultTitle.textContent = "Campaign Complete!";
-      resultReason.textContent = "You balanced the Solar Farm grid across all three shifts.";
+      resultReason.textContent = "You balanced the Solar Farm grid across all " + LEVELS.length + " shifts.";
     } else if (won) {
       if (resultKicker) resultKicker.textContent = "Level " + lvl.id + " Cleared";
       resultTitle.textContent = lvl.name;
@@ -2094,10 +2139,7 @@
         });
         resultCampaignList.classList.remove("hidden");
       } else {
-        total =
-          (saveData.bestScores[1] || 0) +
-          (saveData.bestScores[2] || 0) +
-          (saveData.bestScores[3] || 0);
+        total = getCampaignTotalScore();
       }
       resultTotal.textContent = String(total);
       resultTotalRow.classList.remove("hidden");
@@ -2122,7 +2164,7 @@
       resultReplayList.classList.add("hidden");
     }
 
-    const hasNext = won && lvl.id < LEVELS.length;
+    const hasNext = won && state.levelIndex + 1 < LEVELS.length;
     btnNextLevel.classList.toggle("hidden", !hasNext);
     if (btnRetry) {
       btnRetry.classList.toggle("hidden", isCampaignComplete);
@@ -3102,8 +3144,7 @@
   });
 
   btnContinue.addEventListener("click", function () {
-    const startIdx = Math.min(saveData.unlockedLevel - 1, LEVELS.length - 1);
-    startLevelWithTransition(startIdx);
+    startLevelWithTransition(getContinueLevelIndex());
   });
 
   btnPlay.addEventListener("click", function () {
