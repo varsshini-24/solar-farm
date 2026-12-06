@@ -95,6 +95,10 @@
   const resultScore = document.getElementById("result-score");
   const resultNewBest = document.getElementById("result-new-best");
   const resultBest = document.getElementById("result-best");
+  const resultPerfSummary = document.getElementById("result-perf-summary");
+  const perfDemandMet = document.getElementById("perf-demand-met");
+  const perfPeakDemand = document.getElementById("perf-peak-demand");
+  const perfLowestBattery = document.getElementById("perf-lowest-battery");
   const resultCampaignList = document.getElementById("result-campaign-list");
   const resultTotalRow = document.getElementById("result-total-row");
   const resultTotal = document.getElementById("result-total");
@@ -161,6 +165,13 @@
       spikeDemand: 28,
       spikeHold: 0,
       spikeTarget: 2.5
+    },
+    metrics: {
+      activeSeconds: 0,
+      demandMetSeconds: 0,
+      peakDemandKw: 0,
+      minBatteryKwh: null,
+      minBatteryPct: null
     },
     audio: audioState,
     lastTickTime: performance.now()
@@ -372,6 +383,13 @@
       spikeDemand: 28,
       spikeHold: 0,
       spikeTarget: 2.5
+    };
+    state.metrics = {
+      activeSeconds: 0,
+      demandMetSeconds: 0,
+      peakDemandKw: 0,
+      minBatteryKwh: null,
+      minBatteryPct: null
     };
 
     canvas.width = level.cols * CFG.TILE_SIZE;
@@ -783,6 +801,31 @@
     }
 
     if (practice) return;
+
+    // Accumulate campaign shift performance metrics (excludes paused & setup time)
+    const m = state.metrics;
+    m.activeSeconds += dt;
+    if (state.demandMet) {
+      m.demandMetSeconds += dt;
+    }
+    if (state.currentDemandKw > m.peakDemandKw) {
+      m.peakDemandKw = state.currentDemandKw;
+    }
+    const allBatteries = state.equipment.filter(function (eq) { return eq.type === "battery"; });
+    if (allBatteries.length > 0) {
+      let totalReserve = 0;
+      for (let i = 0; i < allBatteries.length; i++) {
+        totalReserve += allBatteries[i].charge;
+      }
+      const totalCap = allBatteries.length * CFG.BATTERY_CAPACITY;
+      const reservePct = (totalReserve / totalCap) * 100;
+      if (m.minBatteryKwh === null || totalReserve < m.minBatteryKwh) {
+        m.minBatteryKwh = totalReserve;
+      }
+      if (m.minBatteryPct === null || reservePct < m.minBatteryPct) {
+        m.minBatteryPct = reservePct;
+      }
+    }
 
     if (state.blackout >= 100) {
       finishLevel(false);
@@ -1968,6 +2011,24 @@
       resultNewBest.classList.toggle("hidden", !isNewBest);
     }
     resultBest.textContent = String(saveData.bestScores[lvl.id] || 0);
+
+    if (resultPerfSummary && perfDemandMet && perfPeakDemand && perfLowestBattery) {
+      const m = state.metrics;
+      const totalActive = Math.max(0, m.activeSeconds);
+      const metSec = Math.max(0, Math.min(totalActive, m.demandMetSeconds));
+      const metPct = totalActive > 0 ? Math.round((metSec / totalActive) * 100) : 0;
+      perfDemandMet.textContent =
+        Math.round(metSec) + "s / " + Math.round(totalActive) + "s (" + metPct + "%)";
+      perfPeakDemand.textContent =
+        formatKw(Math.max(m.peakDemandKw, state.currentDemandKw)) + " kW";
+      if (m.minBatteryKwh === null) {
+        perfLowestBattery.textContent = "No battery placed";
+      } else {
+        perfLowestBattery.textContent =
+          Math.round(m.minBatteryKwh) + " kWh (" + Math.round(m.minBatteryPct) + "%)";
+      }
+      resultPerfSummary.classList.remove("hidden");
+    }
 
     if (isCampaignComplete) {
       let total = 0;

@@ -1217,6 +1217,29 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
+.perf-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #9fb09c;
+}
+
+.perf-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: #264158;
+}
+
+.perf-row strong {
+  color: #1f4227;
+  font-variant-numeric: tabular-nums;
+}
+
 .result-total-row {
   padding-top: 5px;
   border-top: 2px solid var(--border);
