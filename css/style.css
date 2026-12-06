@@ -1716,19 +1716,20 @@ html, body {
 
   .tool-buttons {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(12, 1fr);
     gap: 5px;
   }
 
   #tool-panel,
   #tool-battery {
-    grid-column: span 3;
+    grid-column: span 6;
   }
 
   #tool-move,
   #tool-remove,
+  #tool-inspect,
   .start-btn {
-    grid-column: span 2;
+    grid-column: span 3;
     width: 100%;
     margin-left: 0;
   }
@@ -1737,15 +1738,27 @@ html, body {
   .start-btn {
     min-width: 0;
     min-height: 44px;
-    padding: 5px 6px;
-    font-size: 0.78rem;
-    gap: 5px;
+    padding: 5px 4px;
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+
+  .tool-btn .tool-icon {
+    width: 13px;
+    height: 13px;
+    flex-basis: 13px;
   }
 
   .tool-btn.active.is-canceling {
-    font-size: 0.72rem;
-    padding: 5px 4px;
+    font-size: 0.68rem;
+    padding: 4px 3px;
     gap: 3px;
+  }
+
+  .tool-btn.active.is-canceling .tool-label {
+    white-space: normal;
+    line-height: 1.05;
+    text-align: center;
   }
 
   .tool-count {

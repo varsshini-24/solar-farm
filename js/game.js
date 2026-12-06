@@ -121,8 +121,9 @@
     equipment: [],  // Array of placed { id, type, col, row, charge, connected, outputKw }
     nextEquipId: 1,
     remaining: { panels: 0, batteries: 0 },
-    tool: "panel",  // 'panel' | 'battery' | 'move' | 'remove'
+    tool: "panel",  // 'panel' | 'battery' | 'move' | 'remove' | 'inspect'
     movingItem: null,
+    inspectedTile: null,
     hoverTile: null, // { col, row }
     boardFocused: false,
     keyboardTile: { col: 0, row: 0 },
@@ -320,6 +321,7 @@
     state.tool = "panel";
     state.paused = false;
     state.movingItem = null;
+    state.inspectedTile = null;
     state.hoverTile = null;
     state.boardFocused = false;
     state.keyboardTile = { col: 0, row: 0 };
@@ -769,6 +771,9 @@
       // Cancel pending move cleanly
       state.movingItem = null;
     }
+    if (toolName !== "inspect") {
+      state.inspectedTile = null;
+    }
     state.tapFeedback = null;
     state.tool = toolName;
     updateUI();
@@ -864,7 +869,16 @@
     } else if (state.tool === "move") {
       if (!state.movingItem) {
         const eq = getEquipmentAt(col, row);
-        if (eq) {
+        if (state.tool === "inspect") {
+      const isSameAsInspected =
+        state.inspectedTile &&
+        state.inspectedTile.col === c &&
+        state.inspectedTile.row === r;
+      hoverText.textContent = isSameAsInspected ? "" : describeTileInspection(c, r, false);
+      return;
+    }
+
+    if (eq) {
           state.movingItem = eq;
           state.tapFeedback = null;
           setActionFeedback("Moving " + eq.type + " — choose an empty tile.", "info");
@@ -898,6 +912,10 @@
         removed ? "Removed unit and returned it to budget." : "No equipment on that tile to remove.",
         "info"
       );
+    } else if (state.tool === "inspect") {
+      state.inspectedTile = { col: col, row: row };
+      state.tapFeedback = null;
+      setActionFeedback(describeTileInspection(col, row, true), "info");
     }
 
     evaluateGridMetrics();
@@ -951,8 +969,71 @@
     return Math.max(30, peak + 8);
   }
 
+  function getTileLabel(tileType) {
+    switch (tileType) {
+      case "sunny": return "Sunny grass";
+      case "shade": return "Permanent shade";
+      case "powerline": return "Power line";
+      case "hub": return "Power station";
+      case "tree": return "Tree (blocked)";
+      case "rock": return "Boulder (blocked)";
+      case "restricted": return "Farm road (blocked)";
+      default: return "Farm tile";
+    }
+  }
+
+  function describeTileInspection(col, row, includeCoords) {
+    if (!state.level || !state.grid[row] || !state.grid[row][col]) return "";
+    const tile = state.grid[row][col];
+    const eq = getEquipmentAt(col, row);
+    const underCloud = isTileUnderCloud(col, row, state.activeClouds);
+    const tileLabel = getTileLabel(tile.type);
+    const prefix = includeCoords ? "Tile (" + (col + 1) + "," + (row + 1) + "): " : "";
+
+    if (eq && eq.type === "panel") {
+      const conditions = [];
+      if (tile.type === "shade") conditions.push("permanent shade");
+      if (underCloud) conditions.push("cloud cover");
+      if (conditions.length === 0) {
+        conditions.push(state.sunFactor < 0.98 ? "sunlight " + Math.round(state.sunFactor * 100) + "%" : "full sun");
+      }
+      return prefix + tileLabel + " · Panel: " + formatKw(eq.outputKw) + " kW (" + conditions.join(" + ") + ")";
+    }
+
+    if (eq && eq.type === "battery") {
+      const linkText = eq.connected ? "Connected" : "No link";
+      const chargeText = Math.round(eq.charge) + "/" + CFG.BATTERY_CAPACITY + " kWh";
+      const cloudNote = underCloud ? " (cloud cover)" : "";
+      return prefix + tileLabel + cloudNote + " · Battery: " + linkText + ", " + chargeText;
+    }
+
+    if (underCloud) {
+      return prefix + tileLabel + " · Cloud cover (" + Math.round(CFG.CLOUD_SHADE_FACTOR * 100) + "% solar)";
+    }
+    if (tile.type === "shade") {
+      return prefix + tileLabel + " · " + Math.round(CFG.FIXED_SHADE_FACTOR * 100) + "% solar output";
+    }
+    if (tile.type === "sunny") {
+      return prefix + tileLabel + " · Empty (100% sunlight)";
+    }
+    return prefix + tileLabel + " · No unit";
+  }
+
   function getToolInstruction() {
     if (!state.level) return { text: "", isWarning: false };
+
+    if (state.tool === "inspect") {
+      if (state.inspectedTile) {
+        return {
+          text: describeTileInspection(state.inspectedTile.col, state.inspectedTile.row, true),
+          isWarning: false
+        };
+      }
+      return {
+        text: "Select a tile to inspect terrain, output, and battery link.",
+        isWarning: false
+      };
+    }
 
     if (state.tool === "move") {
       return {
@@ -1036,6 +1117,15 @@
       if (!check.ok) hoverText.classList.add("is-error");
       else if (!check.connected) hoverText.classList.add("is-warning");
       hoverText.textContent = check.ok ? "Battery: " + check.reason : check.reason;
+      return;
+    }
+
+    if (state.tool === "inspect") {
+      const isSameAsInspected =
+        state.inspectedTile &&
+        state.inspectedTile.col === c &&
+        state.inspectedTile.row === r;
+      hoverText.textContent = isSameAsInspected ? "" : describeTileInspection(c, r, false);
       return;
     }
 
@@ -1755,6 +1845,9 @@
 
     // 8. Placement preview on hover, keyboard tile cursor, or brief touch tap feedback (only during gameplay)
     if (state.screen === "playing" && (state.phase === "setup" || state.phase === "running")) {
+      if (state.tool === "inspect" && state.inspectedTile) {
+        drawInspectHighlight(state.inspectedTile.col, state.inspectedTile.row, true);
+      }
       const previewTile = state.hoverTile || (state.boardFocused ? state.keyboardTile : null);
       if (previewTile) {
         drawHoverPreview(previewTile.col, previewTile.row);
@@ -2348,6 +2441,26 @@
     );
   }
 
+  function drawInspectHighlight(col, row, isSelected) {
+    const s = CFG.TILE_SIZE;
+    const x = col * s;
+    const y = row * s;
+    if (isSelected) {
+      ctx.fillStyle = "rgba(126, 196, 236, 0.22)";
+      ctx.fillRect(x + 3, y + 3, s - 6, s - 6);
+      ctx.strokeStyle = "#264158";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
+      ctx.strokeStyle = "#7ec4ec";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
+    } else {
+      ctx.strokeStyle = "#5ca4d6";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
+    }
+  }
+
   function drawHoverPreview(col, row) {
     const s = CFG.TILE_SIZE;
     const x = col * s;
@@ -2369,6 +2482,11 @@
         ctx.lineWidth = 3;
         ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
         if (eq) drawPreviewBadge(x, y, false, false);
+      } else if (state.tool === "inspect") {
+        const isSameSelected = state.inspectedTile && state.inspectedTile.col === col && state.inspectedTile.row === row;
+        if (!isSameSelected) {
+          drawInspectHighlight(col, row, false);
+        }
       } else {
         // Move-select cursor outline
         ctx.strokeStyle = eq ? "#f2c94c" : "#fbf7ea";
@@ -2671,6 +2789,7 @@
     else if (e.key === "2") setTool("battery");
     else if (e.key === "3") setTool("move");
     else if (e.key === "4") setTool("remove");
+    else if (e.key === "5") setTool("inspect");
     else if (e.key === "Escape") {
       if (state.movingItem) {
         e.preventDefault();
