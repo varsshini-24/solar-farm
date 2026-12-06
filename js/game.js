@@ -890,6 +890,59 @@
     }
   }
 
+  function getLevel1SetupTutorial(batteries, connectedCount) {
+    const panels = state.equipment.filter(function (e) { return e.type === "panel"; });
+    let sunnyPanels = 0;
+    for (let i = 0; i < panels.length; i++) {
+      if (state.grid[panels[i].row][panels[i].col].type === "sunny") sunnyPanels++;
+    }
+    const shadedPanels = panels.length - sunnyPanels;
+    const hasDisconnected = batteries.length > 0 && connectedCount < batteries.length;
+
+    if (hasDisconnected) {
+      return {
+        tone: "warning",
+        text: "Tutorial: Battery disconnected — move it beside a panel or power line."
+      };
+    }
+    if (shadedPanels > 0 && sunnyPanels < 2) {
+      return {
+        tone: "warning",
+        text: "Tutorial: Panel is in shade — move it to bright sunny grass (2 sunny panels needed)."
+      };
+    }
+    if (sunnyPanels === 0) {
+      if (connectedCount > 0) {
+        return {
+          tone: "info",
+          text: "Tutorial: Battery connected! Now place 2 solar panels on sunny tiles."
+        };
+      }
+      return {
+        tone: "info",
+        text: "Tutorial Step 1: Place 2 solar panels on bright sunny grass tiles."
+      };
+    }
+    if (sunnyPanels === 1) {
+      return {
+        tone: "info",
+        text: connectedCount > 0
+          ? "Tutorial: 1 sunny panel left — place 1 more panel on sunny grass."
+          : "Tutorial Step 1: Place 1 more solar panel on a sunny tile."
+      };
+    }
+    if (batteries.length === 0) {
+      return {
+        tone: "info",
+        text: "Tutorial Step 2: Place a battery beside a panel or power line to connect it."
+      };
+    }
+    return {
+      tone: "info",
+      text: "Tutorial Step 3: 2 sunny panels & battery ready! Press Start to begin."
+    };
+  }
+
   function updateUI() {
     if (state.screen !== "playing" || !state.level) return;
 
@@ -971,12 +1024,21 @@
 
     // Status message line
     hudStatus.className = "hud-status";
-    if (state.actionFeedback && state.animTime < state.actionFeedback.until) {
+    const showLevel1Tutorial =
+      state.level.tutorial &&
+      state.phase === "setup" &&
+      (!state.actionFeedback || state.animTime >= state.actionFeedback.until || state.actionFeedback.tone === "info");
+
+    if (state.actionFeedback && state.animTime < state.actionFeedback.until && !showLevel1Tutorial) {
       if (state.actionFeedback.tone === "warning") hudStatus.classList.add("is-warning");
       else if (state.actionFeedback.tone === "shortage") hudStatus.classList.add("is-shortage");
       hudStatus.textContent = state.actionFeedback.text;
     } else if (state.phase === "setup") {
-      if (batteries.length > 0 && connectedCount < batteries.length) {
+      if (state.level.tutorial) {
+        const tut = getLevel1SetupTutorial(batteries, connectedCount);
+        if (tut.tone === "warning") hudStatus.classList.add("is-warning");
+        hudStatus.textContent = tut.text;
+      } else if (batteries.length > 0 && connectedCount < batteries.length) {
         hudStatus.classList.add("is-warning");
         hudStatus.textContent = "Warning: A placed battery is not next to a panel or power line.";
       } else {
