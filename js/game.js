@@ -281,17 +281,55 @@
   // Persistence (localStorage)
   // =========================================================================
 
+  function createDefaultSave() {
+    const scores = {};
+    for (let i = 0; i < LEVELS.length; i++) {
+      scores[LEVELS[i].id] = 0;
+    }
+    return { unlockedLevel: 1, bestScores: scores, soundEnabled: true };
+  }
+
+  function sanitizeSave(rawObj) {
+    const clean = createDefaultSave();
+    if (!rawObj || typeof rawObj !== "object" || Array.isArray(rawObj)) {
+      return clean;
+    }
+
+    const unlockedRaw = rawObj.unlockedLevel;
+    const unlockedNum = typeof unlockedRaw === "number" ? unlockedRaw : Number(unlockedRaw);
+    if (typeof unlockedRaw !== "boolean" && Number.isFinite(unlockedNum)) {
+      clean.unlockedLevel = Math.max(1, Math.min(LEVELS.length, Math.floor(unlockedNum)));
+    }
+
+    const rawScores = rawObj.bestScores;
+    if (rawScores && typeof rawScores === "object" && !Array.isArray(rawScores)) {
+      for (let i = 0; i < LEVELS.length; i++) {
+        const lvlId = LEVELS[i].id;
+        const val = rawScores[lvlId];
+        if (typeof val === "boolean" || val === null || val === "") continue;
+        const num = typeof val === "number" ? val : Number(val);
+        if (Number.isFinite(num) && num >= 0) {
+          clean.bestScores[lvlId] = Math.round(num);
+        }
+      }
+    }
+
+    if (typeof rawObj.soundEnabled === "boolean") {
+      clean.soundEnabled = rawObj.soundEnabled;
+    }
+
+    return clean;
+  }
+
   function loadSave() {
-    const fallback = { unlockedLevel: 1, bestScores: { 1: 0, 2: 0, 3: 0 }, soundEnabled: true };
+    const fallback = createDefaultSave();
     try {
-      const raw = window.localStorage.getItem(SAVE_KEY);
-      if (!raw) return fallback;
+      const storage = window.localStorage;
+      if (!storage || typeof storage.getItem !== "function") return fallback;
+      const raw = storage.getItem(SAVE_KEY);
+      if (!raw || typeof raw !== "string") return fallback;
       const parsed = JSON.parse(raw);
-      return {
-        unlockedLevel: Math.max(1, Math.min(LEVELS.length, Number(parsed.unlockedLevel) || 1)),
-        bestScores: Object.assign({ 1: 0, 2: 0, 3: 0 }, parsed.bestScores || {}),
-        soundEnabled: parsed.soundEnabled !== false
-      };
+      return sanitizeSave(parsed);
     } catch (err) {
       return fallback;
     }
@@ -299,9 +337,12 @@
 
   function writeSave() {
     try {
-      window.localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+      const storage = window.localStorage;
+      if (!storage || typeof storage.setItem !== "function") return;
+      saveData = sanitizeSave(saveData);
+      storage.setItem(SAVE_KEY, JSON.stringify(saveData));
     } catch (err) {
-      // Ignore storage quota / privacy mode errors
+      // Ignore storage quota / privacy mode / security errors
     }
   }
 
