@@ -250,10 +250,118 @@ html, body {
   white-space: nowrap;
 }
 
+.next-demand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .next-demand {
   font-size: 0.78rem;
   color: #264158;
   font-weight: 700;
+}
+
+.btn-schedule-toggle {
+  padding: 2px 8px;
+  font-size: 0.74rem;
+  background-color: #fbf7ea;
+  color: #264158;
+  border: 2px solid var(--border);
+  box-shadow: 1px 1px 0 var(--border);
+}
+
+.btn-schedule-toggle:hover:not(:disabled) {
+  background-color: #d8effc;
+}
+
+.btn-schedule-toggle[aria-expanded="true"] {
+  background-color: #264158;
+  color: #fbf7ea;
+}
+
+.hud-schedule-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed #8fa38f;
+}
+
+.schedule-track {
+  position: relative;
+  height: 16px;
+  background-color: #e6dec8;
+  border: 2px solid var(--border);
+  overflow: visible;
+}
+
+.schedule-segments {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.schedule-segment {
+  height: 100%;
+  border-right: 1px solid #2c382e;
+  box-sizing: border-box;
+}
+
+.schedule-segment:last-child {
+  border-right: none;
+}
+
+.schedule-segment.tier-low {
+  background-color: #b7ddb3;
+}
+
+.schedule-segment.tier-mid {
+  background-color: #f7df79;
+}
+
+.schedule-segment.tier-peak {
+  background-color: #e89b60;
+}
+
+.schedule-now-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 4px;
+  margin-left: -2px;
+  background-color: #264158;
+  border: 1px solid #fbf7ea;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.schedule-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.schedule-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #2f5236;
+  background-color: #fbf7ea;
+  border: 1px solid #8fa38f;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-step-pill.is-current {
+  background-color: #f2c94c;
+  color: #1f4227;
+  border-color: var(--border);
 }
 
 .bar-track {
@@ -1689,6 +1797,16 @@ html, body {
 
   .next-demand {
     font-size: 0.72rem;
+  }
+
+  .btn-schedule-toggle {
+    font-size: 0.7rem;
+    padding: 2px 7px;
+  }
+
+  .schedule-step-pill {
+    font-size: 0.68rem;
+    padding: 1px 5px;
   }
 
   .hud-meters {

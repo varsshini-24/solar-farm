@@ -74,7 +74,17 @@
             <div id="marker-next-demand" class="bar-marker marker-next" title="Next demand level"></div>
           </div>
 
-          <div id="hud-next-demand" class="next-demand">Demand rises to 28 kW in 20s.</div>
+          <div class="next-demand-row">
+            <div id="hud-next-demand" class="next-demand">Demand rises to 28 kW in 20s.</div>
+            <button id="btn-toggle-schedule" class="btn btn-small btn-schedule-toggle" type="button" aria-expanded="false" aria-controls="hud-schedule-panel">Schedule</button>
+          </div>
+          <div id="hud-schedule-panel" class="hud-schedule-panel hidden" aria-label="Demand schedule timeline">
+            <div class="schedule-track">
+              <div id="schedule-segments" class="schedule-segments"></div>
+              <div id="schedule-now-marker" class="schedule-now-marker" title="Current time"></div>
+            </div>
+            <div id="schedule-steps" class="schedule-steps"></div>
+          </div>
         </div>
 
         <!-- Separate Battery Charge & Blackout Risk Meters -->

@@ -56,6 +56,11 @@
   const hudSupplyLabel = document.getElementById("hud-supply-label");
   const hudSupplyStatus = document.getElementById("hud-supply-status");
   const hudNextDemand = document.getElementById("hud-next-demand");
+  const btnToggleSchedule = document.getElementById("btn-toggle-schedule");
+  const hudSchedulePanel = document.getElementById("hud-schedule-panel");
+  const scheduleSegmentsEl = document.getElementById("schedule-segments");
+  const scheduleNowMarker = document.getElementById("schedule-now-marker");
+  const scheduleStepsEl = document.getElementById("schedule-steps");
   const hudBattery = document.getElementById("hud-battery");
   const hudBlackout = document.getElementById("hud-blackout");
   const hudStatus = document.getElementById("hud-status");
@@ -124,6 +129,7 @@
     tool: "panel",  // 'panel' | 'battery' | 'move' | 'remove' | 'inspect'
     movingItem: null,
     inspectedTile: null,
+    scheduleExpanded: false,
     hoverTile: null, // { col, row }
     boardFocused: false,
     keyboardTile: { col: 0, row: 0 },
@@ -322,6 +328,7 @@
     state.paused = false;
     state.movingItem = null;
     state.inspectedTile = null;
+    state.scheduleExpanded = false;
     state.hoverTile = null;
     state.boardFocused = false;
     state.keyboardTile = { col: 0, row: 0 };
@@ -353,6 +360,8 @@
       showOnlyOverlay(null);
       hudEl.classList.remove("hidden");
       toolbarEl.classList.remove("hidden");
+      buildDemandScheduleUI(level);
+      syncScheduleVisibility();
     }
 
     evaluateGridMetrics();
@@ -947,6 +956,56 @@
   // UI & HUD Synchronization
   // =========================================================================
 
+  function buildDemandScheduleUI(level) {
+    if (!scheduleSegmentsEl || !scheduleStepsEl || !level || !Array.isArray(level.demandSchedule)) return;
+    scheduleSegmentsEl.innerHTML = "";
+    scheduleStepsEl.innerHTML = "";
+
+    const sched = level.demandSchedule;
+    const duration = Math.max(1, level.duration || 1);
+    let minD = sched[0].demand;
+    let maxD = sched[0].demand;
+    for (let i = 1; i < sched.length; i++) {
+      if (sched[i].demand < minD) minD = sched[i].demand;
+      if (sched[i].demand > maxD) maxD = sched[i].demand;
+    }
+
+    for (let i = 0; i < sched.length; i++) {
+      const start = sched[i].time;
+      const end = i + 1 < sched.length ? sched[i + 1].time : duration;
+      const widthPct = Math.max(0, ((end - start) / duration) * 100);
+
+      const seg = document.createElement("div");
+      let tier = "tier-mid";
+      if (maxD > minD) {
+        const ratio = (sched[i].demand - minD) / (maxD - minD);
+        tier = ratio >= 0.67 ? "tier-peak" : (ratio <= 0.33 ? "tier-low" : "tier-mid");
+      } else {
+        tier = "tier-low";
+      }
+      seg.className = "schedule-segment " + tier;
+      seg.style.width = widthPct.toFixed(2) + "%";
+      seg.title = start + "s: " + sched[i].demand + " kW (" + sched[i].label + ")";
+      scheduleSegmentsEl.appendChild(seg);
+
+      const pill = document.createElement("span");
+      pill.className = "schedule-step-pill";
+      pill.setAttribute("data-step-index", String(i));
+      pill.textContent = start + "s: " + sched[i].demand + " kW";
+      scheduleStepsEl.appendChild(pill);
+    }
+  }
+
+  function syncScheduleVisibility() {
+    if (hudSchedulePanel) {
+      hudSchedulePanel.classList.toggle("hidden", !state.scheduleExpanded);
+    }
+    if (btnToggleSchedule) {
+      btnToggleSchedule.setAttribute("aria-expanded", state.scheduleExpanded ? "true" : "false");
+      btnToggleSchedule.textContent = state.scheduleExpanded ? "Hide Schedule" : "Schedule";
+    }
+  }
+
   function formatKw(val) {
     return Number.isInteger(val) ? String(val) : val.toFixed(1);
   }
@@ -1253,6 +1312,22 @@
     } else {
       hudNextDemand.textContent = "Final demand phase — hold until timer ends.";
       markerNextDemand.classList.add("hidden");
+    }
+
+    if (scheduleNowMarker) {
+      const timePct = Math.min(100, Math.max(0, (state.elapsed / Math.max(1, level.duration)) * 100));
+      scheduleNowMarker.style.left = timePct.toFixed(2) + "%";
+    }
+    if (scheduleStepsEl) {
+      const sched = level.demandSchedule;
+      let activeIdx = 0;
+      for (let i = 0; i < sched.length; i++) {
+        if (state.elapsed >= sched[i].time) activeIdx = i;
+      }
+      const pills = scheduleStepsEl.children;
+      for (let i = 0; i < pills.length; i++) {
+        pills[i].classList.toggle("is-current", i === activeIdx);
+      }
     }
 
     // Battery totals
@@ -2668,6 +2743,14 @@
   });
 
   btnStartShift.addEventListener("click", startShift);
+
+  if (btnToggleSchedule) {
+    btnToggleSchedule.addEventListener("click", function () {
+      if (state.paused) return;
+      state.scheduleExpanded = !state.scheduleExpanded;
+      syncScheduleVisibility();
+    });
+  }
 
   if (btnPause) {
     btnPause.addEventListener("click", function () {
