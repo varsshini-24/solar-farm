@@ -1022,6 +1022,7 @@
   function showOnlyOverlay(el) {
     if (appShellEl) {
       appShellEl.classList.toggle("is-main-menu", el === overlayMenu);
+      appShellEl.classList.toggle("is-level-select", el === overlayLevels);
     }
     [overlayMenu, overlayLevels, overlayHelp, overlayResult, overlayTransition].forEach(function (panel) {
       panel.classList.toggle("hidden", panel !== el);
@@ -1099,33 +1100,164 @@
     showOnlyOverlay(overlayMenu);
   }
 
+  const LEVEL_CARD_META = {
+    1: {
+      description: "Build your first farm and prepare for a demand spike.",
+      previewSvg:
+        "<svg viewBox='0 0 160 76' shape-rendering='crispEdges' aria-hidden='true'>" +
+          "<rect x='0' y='0' width='160' height='20' fill='#9ad4f5'/>" +
+          "<rect x='0' y='16' width='160' height='4' fill='#bfe3f8'/>" +
+          "<rect x='134' y='4' width='12' height='12' fill='#f2c94c'/>" +
+          "<rect x='136' y='6' width='8' height='8' fill='#fae078'/>" +
+          "<rect x='139' y='1' width='2' height='2' fill='#f2c94c'/>" +
+          "<rect x='130' y='9' width='2' height='2' fill='#f2c94c'/>" +
+          "<rect x='148' y='9' width='2' height='2' fill='#f2c94c'/>" +
+          "<rect x='0' y='20' width='160' height='56' fill='#97bf73'/>" +
+          "<rect x='0' y='20' width='48' height='36' fill='#537264'/>" +
+          "<rect x='6' y='26' width='8' height='3' fill='#3e594d'/>" +
+          "<rect x='24' y='34' width='8' height='3' fill='#3e594d'/>" +
+          "<rect x='10' y='44' width='8' height='3' fill='#3e594d'/>" +
+          "<rect x='30' y='48' width='8' height='3' fill='#3e594d'/>" +
+          "<rect x='58' y='30' width='22' height='18' fill='#e4eae8'/>" +
+          "<rect x='60' y='32' width='18' height='14' fill='#1b3654'/>" +
+          "<rect x='62' y='34' width='6' height='10' fill='#2f6ea8'/>" +
+          "<rect x='70' y='34' width='6' height='10' fill='#2f6ea8'/>" +
+          "<rect x='92' y='30' width='22' height='18' fill='#e4eae8'/>" +
+          "<rect x='94' y='32' width='18' height='14' fill='#1b3654'/>" +
+          "<rect x='96' y='34' width='6' height='10' fill='#2f6ea8'/>" +
+          "<rect x='104' y='34' width='6' height='10' fill='#2f6ea8'/>" +
+          "<rect x='130' y='26' width='16' height='14' fill='#34633c'/>" +
+          "<rect x='136' y='40' width='4' height='6' fill='#5c3f26'/>" +
+          "<rect x='58' y='60' width='56' height='4' fill='#385d7c'/>" +
+          "<rect x='58' y='61' width='56' height='2' fill='#7ec4ec'/>" +
+          "<rect x='62' y='52' width='14' height='16' fill='#cfd6d9'/>" +
+          "<rect x='64' y='56' width='10' height='5' fill='#222b24'/>" +
+          "<rect x='65' y='57' width='8' height='3' fill='#4ec961'/>" +
+        "</svg>"
+    },
+    2: {
+      description: "Spread out your panels to keep power flowing under clouds.",
+      previewSvg:
+        "<svg viewBox='0 0 160 76' shape-rendering='crispEdges' aria-hidden='true'>" +
+          "<rect x='0' y='0' width='160' height='20' fill='#8fd0f3'/>" +
+          "<rect x='0' y='20' width='160' height='56' fill='#97bf73'/>" +
+          "<rect x='12' y='36' width='26' height='20' fill='#e4eae8'/>" +
+          "<rect x='14' y='38' width='22' height='16' fill='#1b3654'/>" +
+          "<rect x='16' y='40' width='8' height='12' fill='#2f6ea8'/>" +
+          "<rect x='26' y='40' width='8' height='12' fill='#2f6ea8'/>" +
+          "<rect x='52' y='36' width='26' height='20' fill='#e4eae8'/>" +
+          "<rect x='54' y='38' width='22' height='16' fill='#1b3654'/>" +
+          "<rect x='56' y='40' width='8' height='12' fill='#2f6ea8'/>" +
+          "<rect x='66' y='40' width='8' height='12' fill='#2f6ea8'/>" +
+          "<rect x='108' y='36' width='26' height='20' fill='#e4eae8'/>" +
+          "<rect x='110' y='38' width='22' height='16' fill='#1b3654'/>" +
+          "<rect x='112' y='40' width='8' height='12' fill='#2f6ea8'/>" +
+          "<rect x='122' y='40' width='8' height='12' fill='#2f6ea8'/>" +
+          "<rect x='8' y='28' width='76' height='34' fill='#1c3452' fill-opacity='0.36'/>" +
+          "<rect x='16' y='14' width='58' height='14' fill='#9ad4f5'/>" +
+          "<rect x='20' y='8' width='48' height='14' fill='#f8fcff'/>" +
+          "<rect x='30' y='4' width='28' height='10' fill='#ffffff'/>" +
+          "<rect x='108' y='64' width='40' height='3' fill='#7ec4ec'/>" +
+          "<rect x='136' y='56' width='12' height='14' fill='#cfd6d9'/>" +
+          "<rect x='138' y='59' width='8' height='4' fill='#4ec961'/>" +
+        "</svg>"
+    },
+    3: {
+      description: "Store enough power to handle two evening demand peaks.",
+      previewSvg:
+        "<svg viewBox='0 0 160 76' shape-rendering='crispEdges' aria-hidden='true'>" +
+          "<rect x='0' y='0' width='160' height='10' fill='#385d7c'/>" +
+          "<rect x='0' y='10' width='160' height='8' fill='#c47b3d'/>" +
+          "<rect x='0' y='18' width='160' height='6' fill='#e8ab4c'/>" +
+          "<rect x='120' y='12' width='18' height='12' fill='#f2c94c'/>" +
+          "<rect x='124' y='15' width='10' height='9' fill='#fae078'/>" +
+          "<rect x='0' y='24' width='160' height='52' fill='#6d8e58'/>" +
+          "<rect x='14' y='52' width='132' height='4' fill='#2b4254'/>" +
+          "<rect x='14' y='53' width='132' height='2' fill='#7ec4ec'/>" +
+          "<rect x='18' y='34' width='28' height='28' fill='#d5cfc0'/>" +
+          "<rect x='21' y='37' width='22' height='10' fill='#385d7c'/>" +
+          "<rect x='23' y='38' width='18' height='3' fill='#7ec4ec'/>" +
+          "<rect x='37' y='41' width='4' height='4' fill='#f5b82e'/>" +
+          "<rect x='24' y='50' width='6' height='8' fill='#485256'/>" +
+          "<rect x='34' y='50' width='8' height='7' fill='#7c868a'/>" +
+          "<rect x='64' y='38' width='18' height='22' fill='#cfd6d9'/>" +
+          "<rect x='66' y='35' width='4' height='3' fill='#f2c94c'/>" +
+          "<rect x='76' y='35' width='4' height='3' fill='#f2c94c'/>" +
+          "<rect x='67' y='43' width='12' height='8' fill='#222b24'/>" +
+          "<rect x='68' y='44' width='10' height='6' fill='#4ec961'/>" +
+          "<rect x='92' y='38' width='18' height='22' fill='#cfd6d9'/>" +
+          "<rect x='94' y='35' width='4' height='3' fill='#f2c94c'/>" +
+          "<rect x='104' y='35' width='4' height='3' fill='#f2c94c'/>" +
+          "<rect x='95' y='43' width='12' height='8' fill='#222b24'/>" +
+          "<rect x='96' y='44' width='10' height='6' fill='#4ec961'/>" +
+          "<rect x='120' y='38' width='18' height='22' fill='#cfd6d9'/>" +
+          "<rect x='122' y='35' width='4' height='3' fill='#f2c94c'/>" +
+          "<rect x='132' y='35' width='4' height='3' fill='#f2c94c'/>" +
+          "<rect x='123' y='43' width='12' height='8' fill='#222b24'/>" +
+          "<rect x='124' y='44' width='10' height='6' fill='#4ec961'/>" +
+        "</svg>"
+    }
+  };
+
   function renderLevelSelect() {
     levelListEl.innerHTML = "";
     LEVELS.forEach(function (lvl, idx) {
       const unlocked = lvl.id <= saveData.unlockedLevel;
       const best = saveData.bestScores[lvl.id] || 0;
+      const cleared = unlocked && (best > 0 || lvl.id < saveData.unlockedLevel);
+      const statusText = !unlocked ? "Locked" : (cleared ? "Cleared" : "Available");
+      const statusClass = !unlocked ? "status-locked" : (cleared ? "status-cleared" : "status-available");
+      const meta = LEVEL_CARD_META[lvl.id] || { description: lvl.subtitle, previewSvg: "" };
 
-      const row = document.createElement("div");
-      row.className = "level-item";
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card" + (cleared ? " is-cleared" : "") + (!unlocked ? " is-locked" : "");
+      card.disabled = !unlocked;
+      card.setAttribute("data-level-id", String(lvl.id));
 
-      const info = document.createElement("div");
-      info.className = "level-item-info";
-      info.innerHTML =
-        "<strong>Level " + lvl.id + ": " + lvl.name + "</strong>" +
-        "<span class='level-item-sub'>" + lvl.subtitle + " · Best: " + best + "</span>";
+      const top = document.createElement("div");
+      top.className = "level-card-top";
+      top.innerHTML =
+        "<span class='level-card-num'>Level " + lvl.id + "</span>" +
+        "<span class='level-card-status " + statusClass + "'>" + statusText + "</span>";
 
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = unlocked ? "btn btn-primary btn-small" : "btn btn-small";
-      btn.textContent = unlocked ? "Play" : "Locked";
-      btn.disabled = !unlocked;
-      btn.addEventListener("click", function () {
-        startLevelWithTransition(idx);
-      });
+      const preview = document.createElement("div");
+      preview.className = "level-card-preview";
+      preview.innerHTML = meta.previewSvg;
 
-      row.appendChild(info);
-      row.appendChild(btn);
-      levelListEl.appendChild(row);
+      const title = document.createElement("h3");
+      title.className = "level-card-title";
+      title.textContent = lvl.name;
+
+      const desc = document.createElement("p");
+      desc.className = "level-card-desc";
+      desc.textContent = meta.description;
+
+      const footer = document.createElement("div");
+      footer.className = "level-card-footer";
+      if (!unlocked) {
+        footer.innerHTML = "<span class='level-card-lock-note'>Clear Level " + (lvl.id - 1) + " first</span>";
+      } else {
+        const leftHtml = best > 0
+          ? "<span class='level-card-score'>Best: " + best + "</span>"
+          : "<span class='level-card-score'>Shift: " + lvl.duration + "s</span>";
+        const ctaText = cleared ? "Replay →" : "Start Shift →";
+        footer.innerHTML = leftHtml + "<span class='level-card-cta'>" + ctaText + "</span>";
+      }
+
+      card.appendChild(top);
+      card.appendChild(preview);
+      card.appendChild(title);
+      card.appendChild(desc);
+      card.appendChild(footer);
+
+      if (unlocked) {
+        card.addEventListener("click", function () {
+          startLevelWithTransition(idx);
+        });
+      }
+
+      levelListEl.appendChild(card);
     });
   }
 
