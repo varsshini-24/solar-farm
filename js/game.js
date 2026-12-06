@@ -69,6 +69,7 @@
 
   const countPanel = document.getElementById("count-panel");
   const countBattery = document.getElementById("count-battery");
+  const labelMove = document.getElementById("label-move");
   const toolButtons = Array.from(document.querySelectorAll(".tool-btn"));
   const btnStartShift = document.getElementById("btn-start-shift");
   const hintText = document.getElementById("hint-text");
@@ -749,8 +750,21 @@
   // Player Actions (Place, Move, Remove, Start, Restart)
   // =========================================================================
 
+  function cancelMove() {
+    if (!state.movingItem) return false;
+    state.movingItem = null;
+    state.tapFeedback = null;
+    setActionFeedback("Move canceled.", "info");
+    updateUI();
+    return true;
+  }
+
   function setTool(toolName) {
     if (state.paused) return;
+    if (toolName === "move" && state.tool === "move" && state.movingItem) {
+      cancelMove();
+      return;
+    }
     if (state.movingItem && toolName !== "move") {
       // Cancel pending move cleanly
       state.movingItem = null;
@@ -1208,6 +1222,10 @@
     // Toolbar counts and buttons
     countPanel.textContent = state.remaining.panels + " left";
     countBattery.textContent = state.remaining.batteries + " left";
+    const isMoving = state.tool === "move" && !!state.movingItem;
+    if (labelMove) {
+      labelMove.textContent = isMoving ? "Cancel Move" : "Move";
+    }
 
     toolButtons.forEach(function (btn) {
       const t = btn.getAttribute("data-tool");
@@ -1218,6 +1236,8 @@
         btn.classList.toggle("is-empty", state.remaining.panels <= 0);
       } else if (t === "battery") {
         btn.classList.toggle("is-empty", state.remaining.batteries <= 0);
+      } else if (t === "move") {
+        btn.classList.toggle("is-canceling", isMoving);
       }
     });
 
@@ -2653,8 +2673,8 @@
     else if (e.key === "4") setTool("remove");
     else if (e.key === "Escape") {
       if (state.movingItem) {
-        state.movingItem = null;
-        updateUI();
+        e.preventDefault();
+        cancelMove();
       } else if (state.phase === "running") {
         e.preventDefault();
         pauseGame();
