@@ -93,6 +93,8 @@
     tool: "panel",  // 'panel' | 'battery' | 'move' | 'remove'
     movingItem: null,
     hoverTile: null, // { col, row }
+    actionFeedback: null, // { text, tone, until }
+    tapFeedback: null,    // { col, row, previewType, ok, connected, outOfBudget, reason, until }
     elapsed: 0,
     scoreFloat: 0,
     blackout: 0,     // 0..100
@@ -190,6 +192,8 @@
     state.tool = "panel";
     state.movingItem = null;
     state.hoverTile = null;
+    state.actionFeedback = null;
+    state.tapFeedback = null;
     state.elapsed = 0;
     state.scoreFloat = 0;
     state.blackout = 0;
@@ -615,15 +619,40 @@
     updateUI();
   }
 
-  function handleCanvasAction(col, row, isRightClick) {
+  function setActionFeedback(text, tone) {
+    state.actionFeedback = {
+      text: text,
+      tone: tone || "info",
+      until: state.animTime + 2.4
+    };
+  }
+
+  function setTapFeedback(col, row, previewType, check, outOfBudget) {
+    state.tapFeedback = {
+      col: col,
+      row: row,
+      previewType: previewType,
+      ok: check ? check.ok : false,
+      connected: check ? !!check.connected : false,
+      expectedKw: check && typeof check.expectedKw === "number" ? check.expectedKw : 0,
+      outOfBudget: !!outOfBudget,
+      reason: check ? check.reason : "",
+      until: state.animTime + 0.75
+    };
+  }
+
+  function handleCanvasAction(col, row, isRightClick, isTouch) {
     if (state.screen !== "playing") return;
     if (state.phase === "won" || state.phase === "lost") return;
 
     if (isRightClick) {
       if (state.movingItem) {
         state.movingItem = null;
+        setActionFeedback("Move canceled.", "info");
+      } else if (removeEquipmentAt(col, row)) {
+        setActionFeedback("Removed unit and returned it to budget.", "info");
       } else {
-        removeEquipmentAt(col, row);
+        setActionFeedback("No unit on that tile to remove.", "info");
       }
       evaluateGridMetrics();
       updateUI();
@@ -631,37 +660,79 @@
     }
 
     if (state.tool === "panel") {
-      if (state.remaining.panels <= 0) return;
+      if (state.remaining.panels <= 0) {
+        setActionFeedback("Cannot place panel: 0 left in budget.", "warning");
+        if (isTouch) setTapFeedback(col, row, "panel", { ok: false, reason: "0 left in budget" }, true);
+        updateUI();
+        return;
+      }
       const check = validatePlacement(col, row, "panel", null);
-      if (!check.ok) return;
+      if (!check.ok) {
+        setActionFeedback("Cannot place panel: " + check.reason + ".", "shortage");
+        if (isTouch) setTapFeedback(col, row, "panel", check, false);
+        updateUI();
+        return;
+      }
       placeEquipmentDirect("panel", col, row, 0);
       state.remaining.panels -= 1;
+      setActionFeedback("Placed solar panel (" + check.reason + ").", "info");
+      if (isTouch) setTapFeedback(col, row, "panel", check, false);
     } else if (state.tool === "battery") {
-      if (state.remaining.batteries <= 0) return;
+      if (state.remaining.batteries <= 0) {
+        setActionFeedback("Cannot place battery: 0 left in budget.", "warning");
+        if (isTouch) setTapFeedback(col, row, "battery", { ok: false, reason: "0 left in budget" }, true);
+        updateUI();
+        return;
+      }
       const check = validatePlacement(col, row, "battery", null);
-      if (!check.ok) return;
+      if (!check.ok) {
+        setActionFeedback("Cannot place battery: " + check.reason + ".", "shortage");
+        if (isTouch) setTapFeedback(col, row, "battery", check, false);
+        updateUI();
+        return;
+      }
       placeEquipmentDirect("battery", col, row, 0);
       state.remaining.batteries -= 1;
+      if (check.connected) {
+        setActionFeedback("Placed battery (connected to grid).", "info");
+      } else {
+        setActionFeedback("Battery placed without link — place beside a panel or power line.", "warning");
+      }
+      if (isTouch) setTapFeedback(col, row, "battery", check, false);
     } else if (state.tool === "move") {
       if (!state.movingItem) {
         const eq = getEquipmentAt(col, row);
         if (eq) {
           state.movingItem = eq;
+          setActionFeedback("Moving " + eq.type + " — tap a valid tile to place it.", "info");
+        } else {
+          setActionFeedback("Tap an existing panel or battery to move it.", "info");
         }
       } else {
         if (state.movingItem.col === col && state.movingItem.row === row) {
           state.movingItem = null;
+          setActionFeedback("Move canceled.", "info");
         } else {
-          const check = validatePlacement(col, row, state.movingItem.type, state.movingItem);
+          const movingType = state.movingItem.type;
+          const check = validatePlacement(col, row, movingType, state.movingItem);
           if (check.ok) {
             state.movingItem.col = col;
             state.movingItem.row = row;
             state.movingItem = null;
+            setActionFeedback("Moved " + movingType + ".", movingType === "battery" && !check.connected ? "warning" : "info");
+            if (isTouch) setTapFeedback(col, row, movingType, check, false);
+          } else {
+            setActionFeedback("Cannot move here: " + check.reason + ".", "shortage");
+            if (isTouch) setTapFeedback(col, row, movingType, check, false);
           }
         }
       }
     } else if (state.tool === "remove") {
-      removeEquipmentAt(col, row);
+      const removed = removeEquipmentAt(col, row);
+      setActionFeedback(
+        removed ? "Removed unit and returned it to budget." : "No equipment on that tile to remove.",
+        "info"
+      );
     }
 
     evaluateGridMetrics();
@@ -897,7 +968,11 @@
 
     // Status message line
     hudStatus.className = "hud-status";
-    if (state.phase === "setup") {
+    if (state.actionFeedback && state.animTime < state.actionFeedback.until) {
+      if (state.actionFeedback.tone === "warning") hudStatus.classList.add("is-warning");
+      else if (state.actionFeedback.tone === "shortage") hudStatus.classList.add("is-shortage");
+      hudStatus.textContent = state.actionFeedback.text;
+    } else if (state.phase === "setup") {
       if (batteries.length > 0 && connectedCount < batteries.length) {
         hudStatus.classList.add("is-warning");
         hudStatus.textContent = "Warning: A placed battery is not next to a panel or power line.";
@@ -1102,6 +1177,14 @@
   // Canvas Pixel-Art Sprites & Rendering
   // =========================================================================
 
+  function isEquipmentToolActive() {
+    return (
+      state.screen === "playing" &&
+      (state.phase === "setup" || state.phase === "running") &&
+      (state.tool === "panel" || state.tool === "battery" || (state.tool === "move" && !!state.movingItem))
+    );
+  }
+
   function render() {
     if (!state.level) return;
     ctx.imageSmoothingEnabled = false;
@@ -1109,11 +1192,12 @@
 
     const level = state.level;
     const s = CFG.TILE_SIZE;
+    const strongGrid = isEquipmentToolActive();
 
     // 1. Draw base terrain tiles
     for (let r = 0; r < level.rows; r++) {
       for (let c = 0; c < level.cols; c++) {
-        drawTerrainTile(c, r, state.grid[r][c].type);
+        drawTerrainTile(c, r, state.grid[r][c].type, strongGrid);
       }
     }
 
@@ -1141,11 +1225,11 @@
     // 4. Draw equipment (panels & batteries)
     for (let i = 0; i < state.equipment.length; i++) {
       const eq = state.equipment[i];
-      const isMovingThis = state.movingItem === eq;
+      const alpha = state.movingItem === eq ? 0.42 : 1;
       if (eq.type === "panel") {
-        drawSolarPanel(eq.col, eq.row, eq.outputKw, isMovingThis);
+        drawSolarPanel(eq.col, eq.row, eq.outputKw, alpha);
       } else {
-        drawBatteryUnit(eq.col, eq.row, eq.charge, eq.connected, isMovingThis);
+        drawBatteryUnit(eq.col, eq.row, eq.charge, eq.connected, alpha);
       }
     }
 
@@ -1163,51 +1247,104 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
-    // 8. Placement preview on hover (only during gameplay)
-    if (state.screen === "playing" && (state.phase === "setup" || state.phase === "running") && state.hoverTile) {
-      drawHoverPreview(state.hoverTile.col, state.hoverTile.row);
+    // 8. Placement preview on hover or brief touch tap feedback (only during gameplay)
+    if (state.screen === "playing" && (state.phase === "setup" || state.phase === "running")) {
+      if (state.hoverTile) {
+        drawHoverPreview(state.hoverTile.col, state.hoverTile.row);
+      } else if (state.tapFeedback && state.animTime < state.tapFeedback.until) {
+        drawTapFeedbackPreview(state.tapFeedback);
+      }
     }
 
     // 9. Animated Sun badge in top-right corner of farm
     drawSunBadge();
   }
 
-  function drawTerrainTile(col, row, type) {
+  function isRestrictedTile(col, row) {
+    if (row < 0 || row >= state.level.rows || col < 0 || col >= state.level.cols) return false;
+    return state.grid[row][col].type === "restricted";
+  }
+
+  function drawTerrainTile(col, row, type, strongGrid) {
     const s = CFG.TILE_SIZE;
     const x = col * s;
     const y = row * s;
 
     if (type === "shade") {
-      ctx.fillStyle = "#5c7a58";
+      // Cooler slate-moss green with a distinct diagonal hatch pattern
+      ctx.fillStyle = (col + row) % 2 === 0 ? "#537264" : "#4d6b5d";
       ctx.fillRect(x, y, s, s);
-      // Pixel dither spots for fixed shade
-      ctx.fillStyle = "#4d684a";
-      ctx.fillRect(x + 8, y + 12, 8, 4);
-      ctx.fillRect(x + 36, y + 40, 12, 4);
-      ctx.fillRect(x + 20, y + 26, 8, 4);
+      ctx.fillStyle = "#3e594d";
+      for (let d = 6; d < s - 6; d += 12) {
+        ctx.fillRect(x + d, y + 8, 6, 3);
+        ctx.fillRect(x + s - d - 6, y + 24, 6, 3);
+        ctx.fillRect(x + d, y + 40, 6, 3);
+        ctx.fillRect(x + s - d - 6, y + 52, 6, 3);
+      }
+      ctx.fillStyle = "#628273";
+      ctx.fillRect(x + 14, y + 16, 4, 4);
+      ctx.fillRect(x + 42, y + 32, 4, 4);
     } else if (type === "restricted") {
-      // Farm dirt road
-      ctx.fillStyle = "#b59d78";
+      // Compacted dirt farm road with wheel ruts and curb stones
+      ctx.fillStyle = "#cbb388";
       ctx.fillRect(x, y, s, s);
-      ctx.fillStyle = "#9e8764";
-      ctx.fillRect(x + 10, y + 14, 8, 4);
-      ctx.fillRect(x + 40, y + 28, 6, 4);
-      ctx.fillRect(x + 22, y + 48, 10, 4);
+
+      const joinV = isRestrictedTile(col, row - 1) || isRestrictedTile(col, row + 1);
+      const joinH = isRestrictedTile(col - 1, row) || isRestrictedTile(col + 1, row);
+
+      ctx.fillStyle = "#8a724d";
+      if (joinV || !joinH) {
+        // Curb edges + vertical wheel ruts
+        ctx.fillRect(x + 4, y, 3, s);
+        ctx.fillRect(x + s - 7, y, 3, s);
+        ctx.fillStyle = "#a3885d";
+        ctx.fillRect(x + 17, y, 8, s);
+        ctx.fillRect(x + 39, y, 8, s);
+      } else {
+        // Horizontal curb edges + wheel ruts
+        ctx.fillRect(x, y + 4, s, 3);
+        ctx.fillRect(x, y + s - 7, s, 3);
+        ctx.fillStyle = "#a3885d";
+        ctx.fillRect(x, y + 17, s, 8);
+        ctx.fillRect(x, y + 39, s, 8);
+      }
+      ctx.fillStyle = "#7a6442";
+      ctx.fillRect(x + 28, y + 14, 4, 4);
+      ctx.fillRect(x + 32, y + 44, 4, 4);
     } else {
-      // Sunny meadow grass
-      ctx.fillStyle = (col + row) % 2 === 0 ? "#85a86d" : "#7fa167";
+      // Brighter sunny meadow grass with crisp grass tufts and occasional blossom accent
+      ctx.fillStyle = (col + row) % 2 === 0 ? "#97bf73" : "#90b86b";
       ctx.fillRect(x, y, s, s);
-      ctx.fillStyle = "#93b57b";
-      ctx.fillRect(x + 12, y + 16, 4, 4);
-      ctx.fillRect(x + 44, y + 42, 4, 4);
-      ctx.fillStyle = "#6f9158";
-      ctx.fillRect(x + 32, y + 12, 4, 4);
+      ctx.fillStyle = "#acd188";
+      ctx.fillRect(x + 10, y + 14, 4, 2);
+      ctx.fillRect(x + 12, y + 12, 2, 4);
+      ctx.fillRect(x + 44, y + 44, 4, 2);
+      ctx.fillRect(x + 46, y + 42, 2, 4);
+      ctx.fillStyle = "#7ba359";
+      ctx.fillRect(x + 30, y + 26, 4, 2);
+      if ((col * 3 + row * 5) % 4 === 0 && type === "sunny") {
+        ctx.fillStyle = "#f2c94c";
+        ctx.fillRect(x + 48, y + 16, 3, 3);
+        ctx.fillStyle = "#fbf7ea";
+        ctx.fillRect(x + 16, y + 48, 3, 3);
+      }
     }
 
-    // Crisp pixel tile border
-    ctx.strokeStyle = "rgba(44, 56, 46, 0.22)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+    // Subtle grid lines during play, clearer when an equipment placement tool is active
+    if (strongGrid) {
+      ctx.strokeStyle = "rgba(31, 66, 39, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+      if (isBuildableTile(type) && !getEquipmentAt(col, row)) {
+        ctx.fillStyle = "rgba(251, 247, 234, 0.45)";
+        ctx.fillRect(x + 2, y + 2, 3, 2);
+        ctx.fillRect(x + 2, y + 2, 2, 3);
+      }
+    } else {
+      ctx.strokeStyle = "rgba(31, 66, 39, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+    }
   }
 
   function isLineOrHub(col, row) {
@@ -1223,27 +1360,24 @@
     const cx = x + s / 2;
     const cy = y + s / 2;
 
-    // Gravel strip under line
-    ctx.fillStyle = "#6c786f";
-    ctx.fillRect(cx - 4, cy - 4, 8, 8);
-
-    ctx.fillStyle = "#3a4b59";
+    // Outer insulated sleeve
+    ctx.fillStyle = "#2b4254";
     if (isLineOrHub(col - 1, row)) ctx.fillRect(x, cy - 3, s / 2, 6);
     if (isLineOrHub(col + 1, row)) ctx.fillRect(cx, cy - 3, s / 2, 6);
     if (isLineOrHub(col, row - 1)) ctx.fillRect(cx - 3, y, 6, s / 2);
     if (isLineOrHub(col, row + 1)) ctx.fillRect(cx - 3, cy, 6, s / 2);
 
-    // Inner copper/blue cable
-    ctx.fillStyle = "#76b2d6";
+    // Sky-blue live cable core
+    ctx.fillStyle = "#7ec4ec";
     if (isLineOrHub(col - 1, row)) ctx.fillRect(x, cy - 1, s / 2, 2);
     if (isLineOrHub(col + 1, row)) ctx.fillRect(cx, cy - 1, s / 2, 2);
     if (isLineOrHub(col, row - 1)) ctx.fillRect(cx - 1, y, 2, s / 2);
     if (isLineOrHub(col, row + 1)) ctx.fillRect(cx - 1, cy, 2, s / 2);
 
-    // Small wooden pylon post
+    // Pylon post with cream insulator cap
     ctx.fillStyle = "#5c432c";
-    ctx.fillRect(cx - 4, cy - 4, 8, 8);
-    ctx.fillStyle = "#e6d8a8";
+    ctx.fillRect(cx - 5, cy - 5, 10, 10);
+    ctx.fillStyle = "#fbf7ea";
     ctx.fillRect(cx - 2, cy - 2, 4, 4);
   }
 
@@ -1252,29 +1386,41 @@
     const x = col * s;
     const y = row * s;
 
-    // Concrete pad
-    ctx.fillStyle = "#b8b4a6";
-    ctx.fillRect(x + 4, y + 6, s - 8, s - 10);
+    // Concrete foundation pad (strictly inside tile)
+    ctx.fillStyle = "#d5cfc0";
+    ctx.fillRect(x + 5, y + 6, s - 10, s - 10);
     ctx.strokeStyle = "#2c382e";
     ctx.lineWidth = 2;
-    ctx.strokeRect(x + 5, y + 7, s - 10, s - 12);
+    ctx.strokeRect(x + 6, y + 7, s - 12, s - 12);
 
-    // Station roof
+    // Stepped substation roof silhouette
     ctx.fillStyle = "#385d7c";
-    ctx.fillRect(x + 8, y + 10, s - 16, 22);
-    ctx.fillStyle = "#4d789c";
-    ctx.fillRect(x + 10, y + 12, s - 20, 6);
+    ctx.fillRect(x + 9, y + 10, s - 18, 22);
+    ctx.fillStyle = "#7ec4ec";
+    ctx.fillRect(x + 12, y + 12, s - 24, 5);
+    ctx.fillStyle = "#264158";
+    ctx.fillRect(x + 9, y + 29, s - 18, 3);
 
-    // Door & transformer coils
-    ctx.fillStyle = "#4f585c";
+    // Control door & transformer fins
+    ctx.fillStyle = "#485256";
     ctx.fillRect(x + 14, y + 36, 12, 16);
-    ctx.fillStyle = "#8d9699";
-    ctx.fillRect(x + 34, y + 36, 14, 14);
+    ctx.fillStyle = "#fbf7ea";
+    ctx.fillRect(x + 22, y + 43, 2, 3);
 
-    // Animated status LED (blinks red during shortage, steady green when balanced)
-    const blink = Math.floor(state.animTime * 4) % 2 === 0;
-    ctx.fillStyle = !state.demandMet && blink ? "#d94e3f" : "#6ed478";
-    ctx.fillRect(x + 42, y + 16, 6, 6);
+    ctx.fillStyle = "#7c868a";
+    ctx.fillRect(x + 32, y + 36, 16, 14);
+    ctx.fillStyle = "#505a5e";
+    ctx.fillRect(x + 35, y + 38, 3, 10);
+    ctx.fillRect(x + 41, y + 38, 3, 10);
+
+    // Small amber station light
+    const pulseOn = Math.floor(state.animTime * 3) % 2 === 0;
+    ctx.fillStyle = "#2c382e";
+    ctx.fillRect(x + 40, y + 16, 8, 8);
+    ctx.fillStyle = pulseOn ? "#f5b82e" : "#d9921e";
+    ctx.fillRect(x + 41, y + 17, 6, 6);
+    ctx.fillStyle = "#ffe58f";
+    ctx.fillRect(x + 42, y + 18, 3, 3);
   }
 
   function drawTreeTile(col, row) {
@@ -1282,17 +1428,26 @@
     const x = col * s;
     const y = row * s;
 
-    // Trunk
-    ctx.fillStyle = "#5c4028";
-    ctx.fillRect(x + 26, y + 40, 12, 16);
+    // Ground shadow
+    ctx.fillStyle = "rgba(31, 52, 34, 0.3)";
+    ctx.fillRect(x + 14, y + 46, 36, 10);
 
-    // Layered pixel canopy
-    ctx.fillStyle = "#2b472d";
-    ctx.fillRect(x + 12, y + 16, 40, 28);
-    ctx.fillStyle = "#3a613d";
-    ctx.fillRect(x + 16, y + 10, 32, 26);
-    ctx.fillStyle = "#4c784f";
-    ctx.fillRect(x + 20, y + 14, 20, 14);
+    // Trunk
+    ctx.fillStyle = "#5c3f26";
+    ctx.fillRect(x + 26, y + 40, 12, 16);
+    ctx.fillStyle = "#785536";
+    ctx.fillRect(x + 28, y + 41, 4, 14);
+
+    // Distinct layered pixel foliage canopy
+    ctx.fillStyle = "#224228";
+    ctx.fillRect(x + 10, y + 16, 44, 26);
+    ctx.fillRect(x + 16, y + 10, 32, 34);
+    ctx.fillStyle = "#34633c";
+    ctx.fillRect(x + 13, y + 14, 38, 24);
+    ctx.fillRect(x + 18, y + 11, 28, 28);
+    ctx.fillStyle = "#4d8756";
+    ctx.fillRect(x + 17, y + 14, 18, 12);
+    ctx.fillRect(x + 22, y + 22, 10, 8);
   }
 
   function drawRockTile(col, row) {
@@ -1300,55 +1455,81 @@
     const x = col * s;
     const y = row * s;
 
-    // Small rustic farm shed / boulder cluster
-    ctx.fillStyle = "#6c7370";
-    ctx.fillRect(x + 10, y + 20, 44, 30);
-    ctx.fillStyle = "#8a918e";
-    ctx.fillRect(x + 14, y + 16, 36, 24);
-    ctx.fillStyle = "#a3aaa7";
-    ctx.fillRect(x + 18, y + 20, 16, 10);
-    ctx.strokeStyle = "#343b37";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 11, y + 20, 42, 29);
+    // Shadow
+    ctx.fillStyle = "rgba(31, 52, 34, 0.28)";
+    ctx.fillRect(x + 10, y + 44, 44, 10);
+
+    // Main faceted boulder silhouette inside tile
+    ctx.fillStyle = "#2c382e";
+    ctx.fillRect(x + 10, y + 22, 38, 28);
+    ctx.fillRect(x + 16, y + 16, 26, 32);
+
+    ctx.fillStyle = "#768083";
+    ctx.fillRect(x + 12, y + 24, 34, 24);
+    ctx.fillRect(x + 18, y + 18, 22, 26);
+
+    // Sunlit top-left rock facets
+    ctx.fillStyle = "#a3adb0";
+    ctx.fillRect(x + 16, y + 20, 18, 12);
+    ctx.fillRect(x + 13, y + 26, 12, 10);
+    ctx.fillStyle = "#c9d2d4";
+    ctx.fillRect(x + 18, y + 21, 10, 4);
+
+    // Small companion stone on bottom-right
+    ctx.fillStyle = "#2c382e";
+    ctx.fillRect(x + 38, y + 36, 16, 14);
+    ctx.fillStyle = "#8a9497";
+    ctx.fillRect(x + 40, y + 38, 12, 10);
   }
 
-  function drawSolarPanel(col, row, outputKw, isMoving) {
+  function drawSolarPanel(col, row, outputKw, alpha) {
     const s = CFG.TILE_SIZE;
     const x = col * s;
     const y = row * s;
 
-    if (isMoving) ctx.globalAlpha = 0.45;
+    ctx.globalAlpha = typeof alpha === "number" ? alpha : 1;
 
-    // Shadow under panel frame
-    ctx.fillStyle = "rgba(25, 34, 28, 0.35)";
-    ctx.fillRect(x + 10, y + 14, 46, 42);
+    // Ground shadow & support legs
+    ctx.fillStyle = "rgba(25, 34, 28, 0.32)";
+    ctx.fillRect(x + 10, y + 16, 46, 40);
+    ctx.fillStyle = "#485256";
+    ctx.fillRect(x + 16, y + 50, 6, 6);
+    ctx.fillRect(x + 42, y + 50, 6, 6);
 
-    // Metal frame
-    ctx.fillStyle = "#cfd6d9";
-    ctx.fillRect(x + 8, y + 10, 48, 42);
+    // Crisp cream-silver panel frame
+    ctx.fillStyle = "#2c382e";
+    ctx.fillRect(x + 7, y + 9, 50, 43);
+    ctx.fillStyle = "#e4eae8";
+    ctx.fillRect(x + 9, y + 11, 46, 39);
 
-    // Navy solar surface
-    ctx.fillStyle = "#1f3a57";
-    ctx.fillRect(x + 11, y + 13, 42, 36);
+    // Deep navy backing & 6 distinct blue solar cells
+    ctx.fillStyle = "#1b3654";
+    ctx.fillRect(x + 11, y + 13, 42, 35);
 
-    // Cell grid lines
-    ctx.fillStyle = "#345f8a";
-    ctx.fillRect(x + 13, y + 15, 18, 15);
-    ctx.fillRect(x + 33, y + 15, 18, 15);
-    ctx.fillRect(x + 13, y + 32, 18, 15);
-    ctx.fillRect(x + 33, y + 32, 18, 15);
+    const cellCols = 3;
+    const cellRows = 2;
+    for (let r = 0; r < cellRows; r++) {
+      for (let c = 0; c < cellCols; c++) {
+        const cx = x + 13 + c * 13;
+        const cy = y + 15 + r * 16;
+        ctx.fillStyle = "#2f6ea8";
+        ctx.fillRect(cx, cy, 11, 14);
+        ctx.fillStyle = "#5aa2e0";
+        ctx.fillRect(cx, cy, 11, 3);
+      }
+    }
 
     // Animated sun glint when producing high output
     if (outputKw >= 8) {
       const glintStep = Math.floor(state.animTime * 2 + col) % 4;
       if (glintStep === 0) {
-        ctx.fillStyle = "#a7d3f5";
-        ctx.fillRect(x + 16, y + 18, 6, 4);
+        ctx.fillStyle = "#bae2fc";
+        ctx.fillRect(x + 15, y + 17, 6, 4);
       }
     }
 
-    // Small kW badge at bottom
-    ctx.fillStyle = "#222b24";
+    // Compact kW badge inside bottom of tile
+    ctx.fillStyle = "#1f2e24";
     ctx.fillRect(x + 12, y + 46, 40, 12);
     ctx.fillStyle = outputKw >= 8 ? "#b6eb9d" : "#f3d488";
     ctx.font = "bold 10px monospace";
@@ -1358,47 +1539,54 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawBatteryUnit(col, row, charge, connected, isMoving) {
+  function drawBatteryUnit(col, row, charge, connected, alpha) {
     const s = CFG.TILE_SIZE;
     const x = col * s;
     const y = row * s;
 
-    if (isMoving) ctx.globalAlpha = 0.45;
+    ctx.globalAlpha = typeof alpha === "number" ? alpha : 1;
 
     // Shadow
-    ctx.fillStyle = "rgba(25, 34, 28, 0.35)";
-    ctx.fillRect(x + 14, y + 14, 38, 42);
+    ctx.fillStyle = "rgba(25, 34, 28, 0.32)";
+    ctx.fillRect(x + 14, y + 15, 38, 41);
 
-    // Top terminals
-    ctx.fillStyle = "#485154";
-    ctx.fillRect(x + 18, y + 8, 8, 6);
-    ctx.fillRect(x + 38, y + 8, 8, 6);
+    // Twin top terminals with sunflower-yellow caps
+    ctx.fillStyle = "#3b4447";
+    ctx.fillRect(x + 18, y + 7, 8, 6);
+    ctx.fillRect(x + 38, y + 7, 8, 6);
+    ctx.fillStyle = "#f2c94c";
+    ctx.fillRect(x + 19, y + 8, 6, 3);
+    ctx.fillRect(x + 39, y + 8, 6, 3);
 
-    // Gray steel casing
-    ctx.fillStyle = "#879194";
-    ctx.fillRect(x + 12, y + 12, 40, 42);
+    // Upright steel-cream casing
+    ctx.fillStyle = "#cfd6d9";
+    ctx.fillRect(x + 12, y + 13, 40, 41);
+    ctx.fillStyle = "#95a0a3";
+    ctx.fillRect(x + 14, y + 15, 36, 37);
     ctx.strokeStyle = connected ? "#2c382e" : "#b37428";
     ctx.lineWidth = 2;
-    ctx.strokeRect(x + 12, y + 12, 40, 42);
+    ctx.strokeRect(x + 12, y + 13, 40, 41);
 
-    // Charge bar slot
-    ctx.fillStyle = "#2c3436";
-    ctx.fillRect(x + 18, y + 20, 28, 16);
+    // Green charge strip window
+    ctx.fillStyle = "#222b24";
+    ctx.fillRect(x + 17, y + 20, 30, 15);
 
     const pct = Math.max(0, Math.min(1, charge / CFG.BATTERY_CAPACITY));
-    const fillW = Math.round(24 * pct);
-    ctx.fillStyle = pct > 0.25 ? "#5fc769" : "#e3a43b";
+    const fillW = Math.round(26 * pct);
     if (fillW > 0) {
-      ctx.fillRect(x + 20, y + 22, fillW, 12);
+      ctx.fillStyle = "#4ec961";
+      ctx.fillRect(x + 19, y + 22, fillW, 11);
+      ctx.fillStyle = "#8ce89a";
+      ctx.fillRect(x + 19, y + 22, fillW, 3);
     }
 
-    // Connection status indicator on bottom
-    ctx.fillStyle = "#222b24";
-    ctx.fillRect(x + 14, y + 41, 36, 11);
-    ctx.fillStyle = connected ? "#88e091" : "#f29d52";
+    // Connection status indicator inside tile
+    ctx.fillStyle = "#1f2e24";
+    ctx.fillRect(x + 14, y + 40, 36, 11);
+    ctx.fillStyle = connected ? "#88e091" : "#f2c94c";
     ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
-    ctx.fillText(connected ? "LINK" : "NO LINK", x + 32, y + 49);
+    ctx.fillText(connected ? "LINK" : "NO LINK", x + 32, y + 48);
 
     ctx.globalAlpha = 1;
   }
@@ -1437,28 +1625,34 @@
 
   function drawCloudWarnings(s) {
     if (state.warningLanes.length === 0) return;
-    const flashOn = Math.floor(state.animTime * 6) % 2 === 0;
-    if (!flashOn) return;
+    const pulse = Math.floor(state.animTime * 4) % 2 === 0;
 
     for (let i = 0; i < state.warningLanes.length; i++) {
       const w = state.warningLanes[i];
       const y = w.rowStart * s;
       const h = w.rowCount * s;
 
-      ctx.fillStyle = "rgba(213, 226, 236, 0.35)";
+      // Smooth pulsing sky-blue wash (always visible over bright terrain)
+      ctx.fillStyle = pulse ? "rgba(126, 196, 236, 0.36)" : "rgba(126, 196, 236, 0.2)";
       ctx.fillRect(0, y, canvas.width, h);
-      ctx.strokeStyle = "#385d7c";
+
+      ctx.strokeStyle = "#264158";
       ctx.lineWidth = 3;
       ctx.setLineDash([8, 6]);
       ctx.strokeRect(2, y + 2, canvas.width - 4, h - 4);
       ctx.setLineDash([]);
 
+      // High-contrast warning badge with sunflower-yellow border
       ctx.fillStyle = "#264158";
-      ctx.fillRect(6, y + 6, 94, 16);
-      ctx.fillStyle = "#f5f0e1";
+      ctx.fillRect(6, y + 6, 102, 18);
+      ctx.strokeStyle = "#f2c94c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(6, y + 6, 102, 18);
+
+      ctx.fillStyle = "#fbf7ea";
       ctx.font = "bold 10px monospace";
       ctx.textAlign = "left";
-      ctx.fillText("CLOUD IN " + Math.ceil(w.timeLeft) + "s", 11, y + 17);
+      ctx.fillText("CLOUD IN " + Math.ceil(w.timeLeft) + "s", 12, y + 18);
     }
   }
 
@@ -1470,16 +1664,126 @@
       const w = (cl.rightCol - cl.leftCol) * s;
       const h = cl.rowCount * s;
 
-      // Ground shadow cast across covered tiles
-      ctx.fillStyle = "rgba(26, 40, 54, 0.36)";
+      // Cool blue-gray moving ground shadow distinct from permanent shade
+      ctx.fillStyle = "rgba(26, 50, 80, 0.36)";
       ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "rgba(56, 93, 124, 0.75)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, Math.max(2, w - 2), Math.max(2, h - 2));
 
-      // Pixel-art cloud puff drifting slightly above (translucent so tile readouts stay legible)
-      const puffY = y + 8;
-      ctx.fillStyle = "rgba(235, 240, 245, 0.52)";
-      ctx.fillRect(x + 12, puffY + 12, Math.max(16, w - 24), Math.max(16, h - 40));
-      ctx.fillRect(x + 28, puffY, Math.max(16, w - 56), Math.max(16, h - 24));
+      // Translucent pixel-art drifting cloud puff so underlying panel kW stays readable
+      const puffY = y + 6;
+      const bodyW = Math.max(20, w - 24);
+      const topW = Math.max(16, w - 56);
+      ctx.fillStyle = "rgba(154, 212, 245, 0.36)";
+      ctx.fillRect(x + 12, puffY + 14, bodyW, Math.max(12, Math.min(34, h - 44)));
+      ctx.fillStyle = "rgba(248, 252, 255, 0.46)";
+      ctx.fillRect(x + 28, puffY, topW, Math.max(14, Math.min(36, h - 38)));
     }
+  }
+
+  function drawPreviewBadge(x, y, isValid, isAmber) {
+    // Pixel check mark or cross badge in top-right corner of tile
+    const bx = x + CFG.TILE_SIZE - 18;
+    const by = y + 5;
+    ctx.fillStyle = isValid ? (isAmber ? "#b37428" : "#2b8a3e") : "#a94438";
+    ctx.fillRect(bx, by, 13, 13);
+    ctx.strokeStyle = "#fbf7ea";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, 12, 12);
+
+    ctx.fillStyle = "#fbf7ea";
+    if (isValid) {
+      // Pixel check mark
+      ctx.fillRect(bx + 3, by + 6, 2, 2);
+      ctx.fillRect(bx + 5, by + 8, 2, 2);
+      ctx.fillRect(bx + 7, by + 6, 2, 2);
+      ctx.fillRect(bx + 9, by + 4, 2, 2);
+    } else {
+      // Pixel cross
+      ctx.fillRect(bx + 3, by + 3, 2, 2);
+      ctx.fillRect(bx + 8, by + 3, 2, 2);
+      ctx.fillRect(bx + 5, by + 5, 3, 3);
+      ctx.fillRect(bx + 3, by + 8, 2, 2);
+      ctx.fillRect(bx + 8, by + 8, 2, 2);
+    }
+  }
+
+  function drawPreviewReasonPill(col, row, text, isValid) {
+    if (!text) return;
+    const s = CFG.TILE_SIZE;
+    ctx.font = "bold 10px monospace";
+    const textW = Math.ceil(ctx.measureText(text).width) + 12;
+    const pillW = Math.min(canvas.width - 8, Math.max(64, textW));
+    const pillH = 16;
+
+    const rawX = col * s + s / 2 - pillW / 2;
+    const px = Math.max(4, Math.min(canvas.width - pillW - 4, rawX));
+    const py = row > 0 ? row * s - pillH - 2 : (row + 1) * s + 2;
+
+    ctx.fillStyle = isValid ? "#1f4227" : "#6b1d15";
+    ctx.fillRect(px, py, pillW, pillH);
+    ctx.strokeStyle = "#fbf7ea";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px + 0.5, py + 0.5, pillW - 1, pillH - 1);
+
+    ctx.fillStyle = "#fbf7ea";
+    ctx.textAlign = "center";
+    ctx.fillText(text, px + pillW / 2, py + 11);
+  }
+
+  function drawPlacementPreviewAt(col, row, previewType, check, outOfBudget) {
+    const s = CFG.TILE_SIZE;
+    const x = col * s;
+    const y = row * s;
+
+    const isValid = !outOfBudget && check.ok;
+    const isAmber = isValid && previewType === "battery" && !check.connected;
+
+    // Ghost sprite on tile
+    if (previewType === "panel") {
+      const previewKw = isValid ? check.expectedKw : computePanelOutputAt(col, row, state.level, state.elapsed);
+      drawSolarPanel(col, row, previewKw, 0.56);
+    } else {
+      drawBatteryUnit(col, row, 0, isValid ? check.connected : false, 0.56);
+    }
+
+    let fill = "rgba(169, 68, 56, 0.32)";
+    let stroke = "#a94438";
+    if (isValid) {
+      if (isAmber) {
+        fill = "rgba(217, 155, 38, 0.24)";
+        stroke = "#b37428";
+      } else {
+        fill = "rgba(76, 165, 88, 0.24)";
+        stroke = "#2b8a3e";
+      }
+    }
+
+    ctx.fillStyle = fill;
+    ctx.fillRect(x + 3, y + 3, s - 6, s - 6);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 2.5, y + 2.5, s - 5, s - 5);
+
+    drawPreviewBadge(x, y, isValid, isAmber);
+
+    if (!isValid) {
+      const reasonText = outOfBudget
+        ? (previewType === "panel" ? "No panels left" : "No batteries left")
+        : check.reason;
+      drawPreviewReasonPill(col, row, reasonText, false);
+    }
+  }
+
+  function drawTapFeedbackPreview(fb) {
+    drawPlacementPreviewAt(
+      fb.col,
+      fb.row,
+      fb.previewType,
+      { ok: fb.ok, connected: fb.connected, expectedKw: fb.expectedKw, reason: fb.reason },
+      fb.outOfBudget
+    );
   }
 
   function drawHoverPreview(col, row) {
@@ -1498,7 +1802,7 @@
 
     if (!previewType) {
       // Neutral cursor outline for Move-select or Remove
-      ctx.strokeStyle = state.tool === "remove" ? "#a94438" : "#f5f0e1";
+      ctx.strokeStyle = state.tool === "remove" ? "#a94438" : "#fbf7ea";
       ctx.lineWidth = 3;
       ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
       return;
@@ -1509,39 +1813,7 @@
       (state.tool === "battery" && state.remaining.batteries <= 0);
 
     const check = validatePlacement(col, row, previewType, ignoreItem);
-    let fill = "rgba(169, 68, 56, 0.42)";
-    let stroke = "#a94438";
-
-    if (!outOfBudget && check.ok) {
-      if (previewType === "battery" && !check.connected) {
-        fill = "rgba(217, 155, 38, 0.38)";
-        stroke = "#b37428";
-      } else {
-        fill = "rgba(76, 165, 88, 0.42)";
-        stroke = "#2b8a3e";
-      }
-    }
-
-    ctx.fillStyle = fill;
-    ctx.fillRect(x + 4, y + 4, s - 8, s - 8);
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x + 3, y + 3, s - 6, s - 6);
-
-    // Compact label inside preview
-    ctx.fillStyle = "#222b24";
-    ctx.fillRect(x + 6, y + 22, s - 12, 16);
-    ctx.fillStyle = "#f5f0e1";
-    ctx.font = "bold 10px monospace";
-    ctx.textAlign = "center";
-
-    let label = outOfBudget ? "0 LEFT" : "BLOCKED";
-    if (!outOfBudget && check.ok) {
-      label = previewType === "panel"
-        ? "+" + formatKw(check.expectedKw) + "kW"
-        : (check.connected ? "GRID OK" : "NO LINK");
-    }
-    ctx.fillText(label, x + s / 2, y + 33);
+    drawPlacementPreviewAt(col, row, previewType, check, outOfBudget);
   }
 
   function drawSunBadge() {
@@ -1583,6 +1855,7 @@
   }
 
   canvas.addEventListener("pointermove", function (e) {
+    if (e.pointerType === "touch") return;
     state.hoverTile = pointerToTile(e.clientX, e.clientY);
     updateHoverReadout();
   });
@@ -1595,8 +1868,9 @@
   canvas.addEventListener("pointerdown", function (e) {
     const tile = pointerToTile(e.clientX, e.clientY);
     if (!tile) return;
-    state.hoverTile = tile;
-    handleCanvasAction(tile.col, tile.row, e.button === 2);
+    const isTouch = e.pointerType === "touch";
+    state.hoverTile = isTouch ? null : tile;
+    handleCanvasAction(tile.col, tile.row, e.button === 2, isTouch);
   });
 
   canvas.addEventListener("contextmenu", function (e) {
