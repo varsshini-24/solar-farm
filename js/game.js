@@ -77,6 +77,9 @@
   const resultKicker = document.getElementById("result-kicker");
   const resultTitle = document.getElementById("result-title");
   const resultReason = document.getElementById("result-reason");
+  const resultLossBox = document.getElementById("result-loss-box");
+  const resultShortfall = document.getElementById("result-shortfall");
+  const resultTip = document.getElementById("result-tip");
   const resultScore = document.getElementById("result-score");
   const resultNewBest = document.getElementById("result-new-best");
   const resultBest = document.getElementById("result-best");
@@ -1378,6 +1381,48 @@
     });
   }
 
+  function buildBlackoutTip() {
+    const anyPanels = state.equipment.some(function (eq) { return eq.type === "panel"; });
+    if (!anyPanels) {
+      return "Tip: Place solar panels on bright sunny grass tiles before starting the shift.";
+    }
+
+    const disconnectedBatt = state.equipment.some(function (eq) {
+      return eq.type === "battery" && !eq.connected;
+    });
+    if (disconnectedBatt) {
+      return "Tip: Connect every battery — place it beside a solar panel, power line, or power station.";
+    }
+
+    const shadedPanel = state.equipment.some(function (eq) {
+      return eq.type === "panel" && state.grid[eq.row][eq.col].type === "shade";
+    });
+    if (shadedPanel) {
+      return "Tip: Move shaded panels onto bright sunny grass for full 10 kW output.";
+    }
+
+    if (state.remaining.panels > 0) {
+      return "Tip: Place your remaining solar panel" + (state.remaining.panels > 1 ? "s" : "") + " on sunny tiles to increase supply.";
+    }
+
+    if (state.remaining.batteries > 0) {
+      return "Tip: Place and link your remaining battery storage before starting to handle demand spikes.";
+    }
+
+    const cloudedPanel = state.equipment.some(function (eq) {
+      return eq.type === "panel" && isTileUnderCloud(eq.col, eq.row, state.activeClouds);
+    });
+    if (cloudedPanel) {
+      return "Tip: Spread panels across lanes and charge batteries early so cloud sweeps don't drain the grid.";
+    }
+
+    if (state.sunFactor < 0.85) {
+      return "Tip: Store surplus energy early in connected batteries to cover evening demand peaks.";
+    }
+
+    return "Tip: Charge connected batteries during low demand so stored reserve covers peak loads.";
+  }
+
   function showResultOverlay(won, finalScore, isNewBest) {
     const lvl = state.level;
     const isCampaignComplete = won && lvl.id === LEVELS.length;
@@ -1398,6 +1443,20 @@
       if (resultKicker) resultKicker.textContent = "Level " + lvl.id + " · " + lvl.name;
       resultTitle.textContent = "Grid Blackout";
       resultReason.textContent = state.shortageReason || "Blackout meter reached 100% when demand exceeded supply.";
+    }
+
+    if (resultLossBox && resultShortfall && resultTip) {
+      if (won) {
+        resultLossBox.classList.add("hidden");
+      } else {
+        const shortfallKw = Math.max(0.1, state.unmetKw || Math.max(0, state.currentDemandKw - state.totalGenKw));
+        const suppliedKw = Math.round((state.totalGenKw + state.batteryDischargeKw) * 10) / 10;
+        resultShortfall.textContent =
+          "Final Shortfall: -" + formatKw(shortfallKw) + " kW (" +
+          formatKw(suppliedKw) + " kW supplied vs " + formatKw(state.currentDemandKw) + " kW demand)";
+        resultTip.textContent = buildBlackoutTip();
+        resultLossBox.classList.remove("hidden");
+      }
     }
 
     resultScore.textContent = String(finalScore);

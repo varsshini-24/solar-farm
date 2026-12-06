@@ -1003,6 +1003,34 @@ html, body {
   color: #2f5236;
 }
 
+.result-loss-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.result-shortfall {
+  padding: 6px 9px;
+  background-color: #f4cfc9;
+  border: 2px solid #8c2d23;
+  color: #5b1b14;
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-tip {
+  margin: 0;
+  padding: 7px 9px;
+  background-color: #e4f3fc;
+  border: 2px solid var(--border);
+  border-left: 5px solid #f2c94c;
+  color: #1f4227;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
 .result-scores {
   background-color: #f4ebd4;
   border: 2px solid var(--border);
