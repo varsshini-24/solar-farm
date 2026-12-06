@@ -1,39 +1,98 @@
 # Solar Farm (G0295)
 
-A single-screen 2D HTML5 Canvas simulation game built with vanilla JavaScript, zero dependencies, and pixel-art Canvas sprites.
+Build your farm. Keep the grid powered.
 
-## How to Run
+Solar Farm is an offline-ready, zero-dependency 2D solar grid strategy game built with vanilla HTML5 Canvas, CSS3, and JavaScript. Place solar panels on sunny land, connect battery storage to your power lines, adapt to moving clouds and evening sunlight drops, and keep electricity supply ahead of rising farm demand.
 
-Open `index.html` directly in any modern web browser (Chrome, Edge, Firefox, or Safari). No build step or local server is required.
+---
+
+## Quick Start
+
+No build step, package manager, or internet connection is required.
+
+1. **Open directly**: Double-click `index.html` in any modern desktop or mobile browser.
+2. **Or run via a local static server** from the repository root:
+   - Python: `python -m http.server 8080` then open `http://localhost:8080`
+   - Node: `npx serve .`
+
+---
 
 ## Controls
 
-- **Select Tool:** Click or tap **Panel**, **Battery**, **Move**, or **Remove** below the farm (or press keys `1`–`4`).
-- **Keyboard Board Controls:** Press `Tab` to move focus onto the farm grid (keeping normal `Tab` navigation across the HUD and toolbar). Use `ArrowUp`, `ArrowDown`, `ArrowLeft`, and `ArrowRight` to move the tile cursor, and press `Enter` or `Space` to place, move, or remove with the selected tool.
-- **Place Equipment:** Hover, tap, or focus a tile to preview placement. Green indicates valid placement; red indicates a blocked tile; amber on a battery indicates it is not yet next to a panel or power line. Click, tap, or press `Enter` / `Space` to place.
-- **Move Equipment:** Select **Move**, pick up an existing unit, then select a valid destination tile. Press `Esc` or select the original tile to cancel.
-- **Remove Equipment:** Select **Remove** and click, tap, or confirm on a placed unit (or right-click on desktop) to return it to your budget.
-- **Start, Pause & Sound:** Press **Start** (or `Space` / `Enter` when the board or another button isn't focused) to begin the shift. Press **Pause** or `Esc` during a shift to pause/resume, and use **Sound: On/Off** to toggle audio cues.
+### Mouse & Touch
+- **Select a tool**: Click or tap **Panel**, **Battery**, **Move**, **Remove**, or **Inspect** in the bottom toolbar.
+- **Place / Act**: Click or tap any farm tile to apply the active tool. Hover (desktop) or tap (touch) previews valid and blocked placements.
+- **Cancel Move**: While a unit is selected with **Move**, click or tap **Cancel Move** (or right-click / press `Esc`) to leave the unit on its original tile.
+- **Quick Remove (Desktop)**: Right-click a placed unit to refund it directly to your equipment budget.
+- **Inspect**: Select **Inspect** and click/tap any tile to view terrain type, current solar output (including permanent shade or active cloud cover), and battery connection/charge status.
+- **Schedule & Audio**: Toggle **Schedule** in the HUD to view upcoming demand steps with a live time marker, and use **Sound: On/Off** or **Pause** at any time during a shift.
 
-## How Sunlight, Clouds, and Batteries Affect the Grid
+### Keyboard Shortcuts
+- `1` — Select **Panel**
+- `2` — Select **Battery**
+- `3` — Select **Move** / **Cancel Move**
+- `4` — Select **Remove**
+- `5` — Select **Inspect**
+- `Tab` to focus the farm grid + `Arrow` keys — Move the tile cursor
+- `Enter` or `Space` (while grid cursor is active) — Perform the active tool action on the focused tile
+- `Enter` or `Space` (during setup when grid cursor is unfocused) — **Start** the shift
+- `Esc` — Cancel a pending **Move**, or pause/resume a running shift
 
-- **Solar Panels:** Generate `10 kW` on sunny grass at `100%` sunlight. Fixed shade cuts output to `40%` (`4 kW`), and moving cloud shadows also cut covered tiles to `40%`. In Level 3, sunlight gradually fades toward evening.
-- **Batteries:** Store surplus power when generation exceeds demand (`+16 kW/s` max charge rate, `120 kWh` capacity) and discharge when demand exceeds generation (`22 kW/s` max discharge rate). A battery must sit orthogonally next to a **Solar Panel**, **Power Line**, or the **Power Hub** to connect to the grid.
-- **Demand & Blackout Meter:** Each second that generation plus battery discharge meets demand awards `10` points and lets the blackout meter recover. Any unmet deficit fills the blackout meter and displays the cause in the HUD; reaching `100%` ends the run.
+---
+
+## Campaign Levels & Objectives
+
+Each level starts in **Setup** mode so you can plan your layout before pressing **Start**. Each sunny panel produces `10 kW` at full sunlight (`4 kW` on permanent shade tiles or under a moving cloud). Each connected battery stores up to `120 kWh` from surplus power and discharges up to `22 kW` during demand deficits. Batteries must sit orthogonally adjacent to a solar panel, power line, or the power station to stay linked (`LINK`).
+
+1. **Level 1 — First Light** (`7 x 5`, `45s`, Budget: `2` Panels, `1` Battery)
+   - *Objective*: Follow the interactive setup tutorial, place sunny solar panels, connect a battery to the grid, and ride out the midday demand spike (`12 -> 28 -> 14 kW`).
+2. **Level 2 — Cloud Crossing** (`8 x 5`, `55s`, Budget: `4` Panels, `2` Batteries)
+   - *Objective*: Watch lane cloud warnings and spread solar panels across both upper and lower rows so passing cloud sweeps never starve the grid (`24 -> 38 -> 22 -> 42 -> 30 kW`).
+3. **Level 3 — Evening Rush** (`8 x 6`, `65s`, Budget: `5` Panels, `3` Batteries)
+   - *Objective*: Charge multiple connected batteries early in the shift while sunlight is at `100%` so stored reserves cover two steep peaks as evening sunlight fades to `70%` and `50%` (`26 -> 52 -> 26 -> 48 -> 28 kW`).
+
+---
+
+## Practice Modes (Free Build & Battery Drill)
+
+Access **Free Build** directly from the main menu without affecting saved campaign progress (`localStorage`):
+
+- **Free Build**: Uses the **First Light** farm board with unlimited panel and battery placements, a steady `12 kW` baseline load, and no countdown timer or blackout risk. Includes **Reset Board** and **Back to Menu**.
+- **Battery Drill**: Launch **Battery Drill** inside Free Build for a 3-step guided exercise covering battery connection (`LINK`), charging with surplus solar power (`20 kWh` target), and surviving a live demand spike (`28+ kW`). Disconnecting the battery pauses progress and explains how to reconnect; use **Restart Drill** to practice again.
+
+---
+
+## Accessibility & Persistence
+
+- **Shift Performance Summary**: Win and blackout screens summarize time with demand met (`%` and seconds, excluding setup/paused time), peak demand reached (`kW`), and lowest battery reserve.
+- **Reduced Motion**: Respects `prefers-reduced-motion: reduce` across CSS animations/transitions and decorative Canvas effects while keeping cloud warnings, highlights, and gameplay timing unchanged.
+- **Resilient Save Data**: Campaign unlocks, best scores, and sound mute state persist under `solar_farm_g0295_save_v1` with validation and graceful fallback when storage is corrupted or blocked.
+
+---
+
+## Browser Regression Tests
+
+Run the local headless browser regression suite on Windows (requires Windows PowerShell 5.1 and Google Chrome or Microsoft Edge; automatically starts a scoped loopback test server and cleans up on exit):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tests/regression.ps1
+```
+
+Checks covered:
+- Setup phase waiting for **Start**
+- Mouse blocked & valid placements and equipment budget tracking
+- Emulated mobile touch placement and `375 x 667` viewport fit
+- Keyboard `Remove` tool and budget restoration
+- **Pause** freezing simulation timers and **Resume** continuing
+- **Retry** from blackout resetting board, timers, metrics, and budget
+- Save persistence across reloads and **New Best!** visibility on tied, lower, and higher scores
+
+---
 
 ## Project Structure
 
-- `index.html` — Page layout, HUD, overlays, and equipment toolbar.
-- `css/style.css` — Muted green/blue/cream responsive styling for desktop and mobile.
-- `js/levels.js` — Global `GAME_CONFIG` constants, level grids, budgets, clouds, sunlight curves, and demand schedules.
-- `js/game.js` — Grid collision checks, power simulation loop, Canvas pixel-art rendering, input handling, and `localStorage` save data.
-
-## How to Edit or Add a Level
-
-Open `js/levels.js` and edit any entry in `window.LEVELS`:
-
-1. **Grid & Map Legend:** Adjust `cols`, `rows`, and the `map` string rows using `.` (sunny grass), `s` (fixed shade), `p` (power line), `H` (power hub), `T` (tree), `R` (rock/shed), and `X` (restricted road).
-2. **Budget & Duration:** Update `budget.panels`, `budget.batteries`, `duration` (seconds), and `tip` (the transition tip shown before setup).
-3. **Sunlight Curve:** Edit `sunlightCurve` (`{ time, factor }`) to control sunlight intensity over time.
-4. **Clouds:** Add entries to `clouds` with `startTime`, `repeatEvery`, `rowStart`, `rowCount`, `widthCols`, `duration`, and `warnBefore`.
-5. **Demand Schedule:** Update `demandSchedule` entries (`{ time, demand, label }`) to tune baseline loads and spikes.
+- `index.html` — App shell, HUD, demand schedule bar, main menu, level select, How to Play, overlays, and toolbar
+- `css/style.css` — Responsive pixel-art styling, mobile `375 x 667` toolbar/HUD grid, and `prefers-reduced-motion` rules
+- `js/levels.js` — `GAME_CONFIG` simulation constants and level definitions (`LEVELS`)
+- `js/game.js` — Game state, Canvas pixel-art renderer, power/battery simulation, Free Build & Battery Drill, input handlers, and save sanitation
+- `tests/regression.ps1` — Repeatable headless browser regression test suite
