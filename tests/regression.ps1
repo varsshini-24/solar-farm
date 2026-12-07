@@ -279,6 +279,85 @@ try {
   $winHigher = Finish-Level1 ($tiedScore + 25)
   Assert-True ($winHigher.phase -eq "won" -and -not $winHigher.newBestHidden -and [int]$winHigher.best -gt $tiedScore) "Higher score shows New Best! badge" ($winHigher | ConvertTo-Json -Compress)
 
+  # 8. Retry Same Layout restores starting equipment cleanly in setup
+  $sameBtnVis = Eval-Js "!document.getElementById('btn-retry-same').classList.contains('hidden')"
+  Eval-Js "document.getElementById('btn-retry-same').click()" | Out-Null
+  Start-Sleep -Milliseconds 120
+  $sameRestored = Eval-Js "({ phase: window.__SOLAR_FARM_STATE__.phase, elapsed: window.__SOLAR_FARM_STATE__.elapsed, len: window.__SOLAR_FARM_STATE__.equipment.length, remP: window.__SOLAR_FARM_STATE__.remaining.panels, remB: window.__SOLAR_FARM_STATE__.remaining.batteries, c2: window.__SOLAR_FARM_STATE__.equipment[2]?.charge })"
+  Assert-True ($sameBtnVis -and $sameRestored.phase -eq "setup" -and $sameRestored.elapsed -eq 0 -and $sameRestored.len -eq 3 -and $sameRestored.remP -eq 0 -and $sameRestored.remB -eq 0 -and $sameRestored.c2 -eq 0) "Retry Same Layout restores starting equipment and fresh charge" ($sameRestored | ConvertTo-Json -Compress)
+
+  # 9. Setup Undo (Place, Move, blocked ignored, cleared on Start)
+  Eval-Js "document.getElementById('btn-restart').click()" | Out-Null
+  Start-Sleep -Milliseconds 120
+  Click-Tile 4 0 # blocked tree
+  $undoAfterBlocked = Eval-Js "window.__SOLAR_FARM_STATE__.undoStack.length"
+  Click-Tile 2 1 # place
+  Eval-Js "document.getElementById('tool-move').click()" | Out-Null
+  Click-Tile 2 1; Click-Tile 4 1 # move
+  Eval-Js "document.getElementById('btn-undo').click()" | Out-Null
+  $afterUndoMove = Eval-Js "({ len: window.__SOLAR_FARM_STATE__.equipment.length, col: window.__SOLAR_FARM_STATE__.equipment[0]?.col, undoLen: window.__SOLAR_FARM_STATE__.undoStack.length })"
+  Eval-Js "document.getElementById('btn-undo').click()" | Out-Null
+  $afterUndoPlace = Eval-Js "({ len: window.__SOLAR_FARM_STATE__.equipment.length, remP: window.__SOLAR_FARM_STATE__.remaining.panels })"
+  Click-Tile 2 1
+  Eval-Js "document.getElementById('btn-start-shift').click()" | Out-Null
+  Start-Sleep -Milliseconds 100
+  $undoOnStart = Eval-Js "({ len: window.__SOLAR_FARM_STATE__.undoStack.length, hidden: document.getElementById('btn-undo').classList.contains('hidden') })"
+  Assert-True ($undoAfterBlocked -eq 0 -and $afterUndoMove.col -eq 2 -and $afterUndoPlace.len -eq 0 -and $afterUndoPlace.remP -eq 2 -and $undoOnStart.len -eq 0 -and $undoOnStart.hidden) "Setup Undo restores Place/Move, ignores blocked actions, and clears on Start" "$($afterUndoMove | ConvertTo-Json -Compress) $($afterUndoPlace | ConvertTo-Json -Compress)"
+
+  # 10. Existing 3-level save migration + Levels 4-5 campaign progression
+  $legacySave = '{"unlockedLevel":3,"bestScores":{"1":440,"2":530,"3":610},"soundEnabled":false}'
+  Eval-Js "localStorage.setItem('solar_farm_g0295_save_v1', '$legacySave')" | Out-Null
+  Send-Cdp "Page.reload" @{ ignoreCache = $true } | Out-Null
+  Start-Sleep -Milliseconds 1200
+  Eval-Js "document.getElementById('btn-level-select').click()" | Out-Null
+  Start-Sleep -Milliseconds 80
+  $migrated = Eval-Js "({ count: document.querySelectorAll('.level-card').length, sound: document.getElementById('btn-sound-menu').textContent, cont: document.getElementById('btn-continue').textContent, l4Status: document.querySelectorAll('.level-card')[3].querySelector('.level-card-status').textContent, l5Status: document.querySelectorAll('.level-card')[4].querySelector('.level-card-status').textContent })"
+  Assert-True ($migrated.count -eq 5 -and $migrated.sound -eq "Sound: Off" -and $migrated.cont -eq "Continue (Level 3)" -and $migrated.l4Status -eq "Locked" -and $migrated.l5Status -eq "Locked") "Legacy 3-level save migrates cleanly to 5-level campaign" ($migrated | ConvertTo-Json -Compress)
+
+  function Advance-And-Win($levelIdx, $durationEnd, $scoreTarget) {
+    Eval-Js "document.querySelectorAll('.level-card')[$levelIdx]?.click()" | Out-Null
+    Start-Sleep -Milliseconds 1250
+    Eval-Js "document.getElementById('btn-start-shift').click()" | Out-Null
+    Start-Sleep -Milliseconds 100
+    Eval-Js "window.__SOLAR_FARM_STATE__.elapsed = $durationEnd; window.__SOLAR_FARM_STATE__.scoreFloat = $scoreTarget" | Out-Null
+    for ($w = 0; $w -lt 20; $w++) { Start-Sleep -Milliseconds 100; if ((Eval-Js "window.__SOLAR_FARM_STATE__.phase") -eq "won") { break } }
+  }
+
+  Advance-And-Win 2 64.8 620
+  $afterL3 = Eval-Js "({ nextVis: !document.getElementById('btn-next-level').classList.contains('hidden'), unlocked: JSON.parse(localStorage.getItem('solar_farm_g0295_save_v1')).unlockedLevel })"
+  Eval-Js "document.getElementById('btn-next-level').click()" | Out-Null
+  Start-Sleep -Milliseconds 1250
+  Eval-Js "document.getElementById('btn-start-shift').click()" | Out-Null
+  Start-Sleep -Milliseconds 100
+  Eval-Js "window.__SOLAR_FARM_STATE__.elapsed = 44.8; window.__SOLAR_FARM_STATE__.scoreFloat = 450" | Out-Null
+  for ($w = 0; $w -lt 20; $w++) { Start-Sleep -Milliseconds 100; if ((Eval-Js "window.__SOLAR_FARM_STATE__.phase") -eq "won") { break } }
+  $afterL4 = Eval-Js "({ nextVis: !document.getElementById('btn-next-level').classList.contains('hidden'), unlocked: JSON.parse(localStorage.getItem('solar_farm_g0295_save_v1')).unlockedLevel, name: window.__SOLAR_FARM_STATE__.level.name })"
+  Eval-Js "document.getElementById('btn-next-level').click()" | Out-Null
+  Start-Sleep -Milliseconds 1250
+  Eval-Js "document.getElementById('btn-start-shift').click()" | Out-Null
+  Start-Sleep -Milliseconds 100
+  Eval-Js "window.__SOLAR_FARM_STATE__.elapsed = 49.8; window.__SOLAR_FARM_STATE__.scoreFloat = 500" | Out-Null
+  for ($w = 0; $w -lt 20; $w++) { Start-Sleep -Milliseconds 100; if ((Eval-Js "window.__SOLAR_FARM_STATE__.phase") -eq "won") { break } }
+  $afterL5 = Eval-Js "({ kicker: document.getElementById('result-kicker').textContent, title: document.getElementById('result-title').textContent, rows: document.querySelectorAll('#result-campaign-list .campaign-row').length, total: document.getElementById('result-total').textContent })"
+  Assert-True ($afterL3.nextVis -and $afterL3.unlocked -eq 4 -and $afterL4.name -eq "Broken Ridge" -and $afterL4.nextVis -and $afterL4.unlocked -eq 5 -and $afterL5.kicker -eq "All 5 Shifts Cleared" -and $afterL5.title -eq "Campaign Complete!" -and $afterL5.rows -eq 5 -and [int]$afterL5.total -eq 2540) "Levels 3 -> 4 -> 5 progression unlocks and completes 5-level campaign" "$($afterL3 | ConvertTo-Json -Compress) $($afterL4 | ConvertTo-Json -Compress) $($afterL5 | ConvertTo-Json -Compress)"
+
+  # 11. Cloud Drill isolation (practice does not mutate campaign save)
+  $saveBeforeDrill = Eval-Js "localStorage.getItem('solar_farm_g0295_save_v1')"
+  Eval-Js "document.getElementById('btn-result-menu').click()" | Out-Null
+  Start-Sleep -Milliseconds 120
+  Eval-Js "document.getElementById('btn-free-build').click()" | Out-Null
+  Start-Sleep -Milliseconds 120
+  Eval-Js "document.getElementById('btn-cloud-drill').click()" | Out-Null
+  Start-Sleep -Milliseconds 120
+  Click-Tile 2 0; Click-Tile 3 0; Click-Tile 2 1
+  Eval-Js "document.getElementById('btn-cloud-sweep').click()" | Out-Null
+  for ($w = 0; $w -lt 45; $w++) { Start-Sleep -Milliseconds 200; if (-not (Eval-Js "window.__SOLAR_FARM_STATE__.cloudDrill.sweepActive")) { break } }
+  $drillRan = Eval-Js "({ runs: window.__SOLAR_FARM_STATE__.cloudDrill.runsCompleted, drop: window.__SOLAR_FARM_STATE__.cloudDrill.maxDropKw })"
+  Eval-Js "document.getElementById('btn-free-reset').click()" | Out-Null
+  Start-Sleep -Milliseconds 120
+  $drillReset = Eval-Js "({ equip: window.__SOLAR_FARM_STATE__.equipment.length, runs: window.__SOLAR_FARM_STATE__.cloudDrill.runsCompleted, saveUnchanged: localStorage.getItem('solar_farm_g0295_save_v1') === '$saveBeforeDrill' })"
+  Assert-True ($drillRan.runs -eq 1 -and $drillRan.drop -gt 0 -and $drillReset.equip -eq 0 -and $drillReset.runs -eq 0 -and $drillReset.saveUnchanged) "Cloud Drill sweeps, restarts cleanly, and isolates campaign save" "$($drillRan | ConvertTo-Json -Compress) $($drillReset | ConvertTo-Json -Compress)"
+
   Assert-True ($script:jsErrors.Count -eq 0) "Zero uncaught JS runtime exceptions" ($script:jsErrors -join "; ")
 }
 finally {
