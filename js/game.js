@@ -48,6 +48,7 @@
   const btnHelpBack = document.getElementById("btn-help-back");
   const btnSoundMenu = document.getElementById("btn-sound-menu");
   const btnSoundHud = document.getElementById("btn-sound-hud");
+  const btnUndo = document.getElementById("btn-undo");
   const btnPause = document.getElementById("btn-pause");
   const btnRestart = document.getElementById("btn-restart");
   const btnBatteryDrill = document.getElementById("btn-battery-drill");
@@ -147,6 +148,7 @@
     tool: "panel",  // 'panel' | 'battery' | 'move' | 'remove' | 'inspect'
     movingItem: null,
     inspectedTile: null,
+    undoStack: [],
     scheduleExpanded: false,
     hoverTile: null, // { col, row }
     boardFocused: false,
@@ -432,6 +434,7 @@
     state.paused = false;
     state.movingItem = null;
     state.inspectedTile = null;
+    state.undoStack = [];
     state.scheduleExpanded = false;
     state.hoverTile = null;
     state.boardFocused = false;
@@ -1062,6 +1065,65 @@
   // Player Actions (Place, Move, Remove, Start, Restart)
   // =========================================================================
 
+  function canRecordUndo() {
+    return (state.mode === "campaign" && state.phase === "setup") || state.mode === "freebuild";
+  }
+
+  function cloneEquipmentList(list) {
+    return (list || []).map(function (eq) {
+      return {
+        id: eq.id,
+        type: eq.type,
+        col: eq.col,
+        row: eq.row,
+        charge: eq.charge,
+        connected: eq.connected,
+        outputKw: eq.outputKw
+      };
+    });
+  }
+
+  function captureBoardSnapshot(actionLabel) {
+    if (!canRecordUndo()) return null;
+    return {
+      label: actionLabel || "action",
+      equipment: cloneEquipmentList(state.equipment),
+      remaining: {
+        panels: state.remaining.panels,
+        batteries: state.remaining.batteries
+      },
+      nextEquipId: state.nextEquipId
+    };
+  }
+
+  function pushUndoSnapshot(snapshot) {
+    if (!snapshot || !canRecordUndo()) return;
+    state.undoStack.push(snapshot);
+    if (state.undoStack.length > 50) {
+      state.undoStack.shift();
+    }
+  }
+
+  function undoLastAction() {
+    if (state.screen !== "playing" || state.paused || !canRecordUndo() || state.undoStack.length === 0) {
+      return false;
+    }
+    const snap = state.undoStack.pop();
+    state.equipment = cloneEquipmentList(snap.equipment);
+    state.remaining = {
+      panels: snap.remaining.panels,
+      batteries: snap.remaining.batteries
+    };
+    state.nextEquipId = snap.nextEquipId;
+    state.movingItem = null;
+    state.inspectedTile = null;
+    state.tapFeedback = null;
+    setActionFeedback("Undid " + snap.label + ".", "info");
+    evaluateGridMetrics();
+    updateUI();
+    return true;
+  }
+
   function cancelMove() {
     if (!state.movingItem) return false;
     state.movingItem = null;
@@ -1120,10 +1182,14 @@
       if (state.movingItem) {
         state.movingItem = null;
         setActionFeedback("Move canceled.", "info");
-      } else if (removeEquipmentAt(col, row)) {
-        setActionFeedback("Removed unit and returned it to budget.", "info");
       } else {
-        setActionFeedback("No unit on that tile to remove.", "info");
+        const beforeRemove = captureBoardSnapshot("remove unit");
+        if (removeEquipmentAt(col, row)) {
+          pushUndoSnapshot(beforeRemove);
+          setActionFeedback("Removed unit and returned it to budget.", "info");
+        } else {
+          setActionFeedback("No unit on that tile to remove.", "info");
+        }
       }
       evaluateGridMetrics();
       updateUI();
@@ -1146,6 +1212,7 @@
         updateUI();
         return;
       }
+      pushUndoSnapshot(captureBoardSnapshot("place panel"));
       placeEquipmentDirect("panel", col, row, 0);
       if (!isPracticeMode()) state.remaining.panels -= 1;
       setActionFeedback("Placed solar panel (" + check.reason + ").", "info");
@@ -1167,6 +1234,7 @@
         updateUI();
         return;
       }
+      pushUndoSnapshot(captureBoardSnapshot("place battery"));
       placeEquipmentDirect("battery", col, row, 0);
       if (!isPracticeMode()) state.remaining.batteries -= 1;
       if (check.connected) {
@@ -1179,16 +1247,7 @@
     } else if (state.tool === "move") {
       if (!state.movingItem) {
         const eq = getEquipmentAt(col, row);
-        if (state.tool === "inspect") {
-      const isSameAsInspected =
-        state.inspectedTile &&
-        state.inspectedTile.col === c &&
-        state.inspectedTile.row === r;
-      hoverText.textContent = isSameAsInspected ? "" : describeTileInspection(c, r, false);
-      return;
-    }
-
-    if (eq) {
+        if (eq) {
           state.movingItem = eq;
           state.tapFeedback = null;
           setActionFeedback("Moving " + eq.type + " — choose an empty tile.", "info");
@@ -1203,6 +1262,7 @@
           const movingType = state.movingItem.type;
           const check = validatePlacement(col, row, movingType, state.movingItem);
           if (check.ok) {
+            pushUndoSnapshot(captureBoardSnapshot("move " + movingType));
             state.movingItem.col = col;
             state.movingItem.row = row;
             state.movingItem = null;
@@ -1217,7 +1277,11 @@
         }
       }
     } else if (state.tool === "remove") {
+      const beforeRemoveTool = captureBoardSnapshot("remove unit");
       const removed = removeEquipmentAt(col, row);
+      if (removed) {
+        pushUndoSnapshot(beforeRemoveTool);
+      }
       setActionFeedback(
         removed ? "Removed unit and returned it to budget." : "No equipment on that tile to remove.",
         "info"
@@ -1251,6 +1315,7 @@
   function startShift() {
     if (state.screen !== "playing" || state.phase !== "setup" || state.paused) return;
     state.phase = "running";
+    state.undoStack = [];
     evaluateGridMetrics();
     updateUI();
   }
@@ -1832,6 +1897,11 @@
       }
     });
 
+    if (btnUndo) {
+      const undoAllowed = canRecordUndo();
+      btnUndo.classList.toggle("hidden", !undoAllowed);
+      btnUndo.disabled = !undoAllowed || state.paused || state.undoStack.length === 0;
+    }
     if (btnPause) {
       btnPause.classList.toggle("hidden", practice);
       btnPause.disabled = practice || state.phase !== "running";
@@ -3344,6 +3414,10 @@
     });
   }
 
+  if (btnUndo) {
+    btnUndo.addEventListener("click", undoLastAction);
+  }
+
   if (btnPause) {
     btnPause.addEventListener("click", function () {
       if (state.paused) resumeGame();
@@ -3465,6 +3539,12 @@
           const next = idx === -1 || idx >= focusables.length - 1 ? 0 : idx + 1;
           focusables[next].focus();
         }
+      }
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+      if (undoLastAction()) {
+        e.preventDefault();
       }
       return;
     }
