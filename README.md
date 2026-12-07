@@ -2,7 +2,7 @@
 
 Build your farm. Keep the grid powered.
 
-Solar Farm is an offline-ready, zero-dependency 2D solar grid strategy game built with vanilla HTML5 Canvas, CSS3, and JavaScript. Place solar panels on sunny land, connect battery storage to your power lines, adapt to moving clouds and evening sunlight drops, and keep electricity supply ahead of rising farm demand.
+Solar Farm is an offline-ready, zero-dependency 2D solar grid strategy game built with vanilla HTML5 Canvas, CSS3, and JavaScript. Place solar panels on sunny land, connect battery storage to your power lines, adapt to moving clouds, terrain divides, and evening sunlight drops, and keep electricity supply ahead of rising farm demand across five campaign shifts.
 
 ---
 
@@ -22,10 +22,11 @@ No build step, package manager, or internet connection is required.
 ### Mouse & Touch
 - **Select a tool**: Click or tap **Panel**, **Battery**, **Move**, **Remove**, or **Inspect** in the bottom toolbar.
 - **Place / Act**: Click or tap any farm tile to apply the active tool. Hover (desktop) or tap (touch) previews valid and blocked placements.
+- **Setup Undo**: Click or tap **Undo** (or press `Ctrl+Z` / `Cmd+Z`) during campaign setup or Free Build to reverse your last successful Place, Move, or Remove action (including stored battery charge and equipment budget). Blocked actions and canceled moves do not modify Undo history, and Undo resets when a shift starts or the board resets.
 - **Cancel Move**: While a unit is selected with **Move**, click or tap **Cancel Move** (or right-click / press `Esc`) to leave the unit on its original tile.
 - **Quick Remove (Desktop)**: Right-click a placed unit to refund it directly to your equipment budget.
-- **Inspect**: Select **Inspect** and click/tap any tile to view terrain type, current solar output (including permanent shade or active cloud cover), and battery connection/charge status.
-- **Schedule & Audio**: Toggle **Schedule** in the HUD to view upcoming demand steps with a live time marker, and use **Sound: On/Off** or **Pause** at any time during a shift.
+- **Inspect & Compare**: Select **Inspect** and click/tap any tile to view terrain type, current solar output (including permanent shade or active cloud cover), and battery connection/charge status. When inspecting a panel or battery, press **Pin Unit** to compare its live readings side by side (stacked on mobile) against any other inspected unit; removing the pinned unit or resetting the board clears the pin automatically.
+- **Schedule, Audio & Replay**: Toggle **Schedule** in the HUD to view upcoming demand steps with a live time marker, use **Sound: On/Off** or **Pause** during a running shift, and choose **Retry Same Layout** on win or blackout screens to restore your exact starting layout in setup mode.
 
 ### Keyboard Shortcuts
 - `1` — Select **Panel**
@@ -33,6 +34,7 @@ No build step, package manager, or internet connection is required.
 - `3` — Select **Move** / **Cancel Move**
 - `4` — Select **Remove**
 - `5` — Select **Inspect**
+- `Ctrl+Z` / `Cmd+Z` — **Undo** last Place, Move, or Remove action during campaign setup or Free Build
 - `Tab` to focus the farm grid + `Arrow` keys — Move the tile cursor
 - `Enter` or `Space` (while grid cursor is active) — Perform the active tool action on the focused tile
 - `Enter` or `Space` (during setup when grid cursor is unfocused) — **Start** the shift
@@ -50,23 +52,28 @@ Each level starts in **Setup** mode so you can plan your layout before pressing 
    - *Objective*: Watch lane cloud warnings and spread solar panels across both upper and lower rows so passing cloud sweeps never starve the grid (`24 -> 38 -> 22 -> 42 -> 30 kW`).
 3. **Level 3 — Evening Rush** (`8 x 6`, `65s`, Budget: `5` Panels, `3` Batteries)
    - *Objective*: Charge multiple connected batteries early in the shift while sunlight is at `100%` so stored reserves cover two steep peaks as evening sunlight fades to `70%` and `50%` (`26 -> 52 -> 26 -> 48 -> 28 kW`).
+4. **Level 4 — Broken Ridge** (`8 x 6`, `45s`, Budget: `5` Panels, `2` Batteries)
+   - *Objective*: Bridge two rocky sunny basins separated by a permanent shaded center ridge (`cols 3–4`) by spreading sunny panels across both regions and anchoring batteries beside the lower power line (`34 -> 62 -> 36 -> 60 kW`).
+5. **Level 5 — Storm Front** (`8 x 6`, `50s`, Budget: `6` Panels, `3` Batteries)
+   - *Objective*: Spread panels across top and mid lanes to weather two staggered sweeping cloud squalls (`14s` and `24s`) and charge connected batteries early for the late `78 kW` storm surge (`30 -> 46 -> 46 -> 32 -> 78 kW`).
 
 ---
 
-## Practice Modes (Free Build & Battery Drill)
+## Practice Modes (Free Build, Battery Drill & Cloud Drill)
 
 Access **Free Build** directly from the main menu without affecting saved campaign progress (`localStorage`):
 
-- **Free Build**: Uses the **First Light** farm board with unlimited panel and battery placements, a steady `12 kW` baseline load, and no countdown timer or blackout risk. Includes **Reset Board** and **Back to Menu**.
+- **Free Build**: Uses the **First Light** farm board with unlimited panel and battery placements, a steady `12 kW` baseline load, setup **Undo**, and no countdown timer or blackout risk. Includes **Reset Board** and **Back to Menu**.
 - **Battery Drill**: Launch **Battery Drill** inside Free Build for a 3-step guided exercise covering battery connection (`LINK`), charging with surplus solar power (`20 kWh` target), and surviving a live demand spike (`28+ kW`). Disconnecting the battery pauses progress and explains how to reconnect; use **Restart Drill** to practice again.
+- **Cloud Drill**: Launch **Cloud Drill** inside Free Build (`Cloud Crossing` two-lane board) to test clustered vs. spread panel layouts against a repeatable **Run Cloud** sweep, compare baseline vs. minimum output and `kW` drop live, and reset cleanly via **Restart Drill**.
 
 ---
 
-## Accessibility & Persistence
+## Accessibility, Results & Persistence
 
-- **Shift Performance Summary**: Win and blackout screens summarize time with demand met (`%` and seconds, excluding setup/paused time), peak demand reached (`kW`), and lowest battery reserve.
-- **Reduced Motion**: Respects `prefers-reduced-motion: reduce` across CSS animations/transitions and decorative Canvas effects while keeping cloud warnings, highlights, and gameplay timing unchanged.
-- **Resilient Save Data**: Campaign unlocks, best scores, and sound mute state persist under `solar_farm_g0295_save_v1` with validation and graceful fallback when storage is corrupted or blocked.
+- **Shift Performance Summary & History Chart**: Win and blackout screens summarize time with demand met (`%` and seconds, excluding setup/paused time), peak demand reached (`kW`), lowest battery reserve, and a compact Supply vs. Demand SVG shift chart highlighting shortage intervals alongside an accessible text summary.
+- **Reduced Motion**: Respects `prefers-reduced-motion: reduce` across CSS animations/transitions and decorative Canvas effects while keeping cloud warnings, highlights, and simulation timing unchanged.
+- **Resilient Save Data**: Campaign unlocks, per-level best scores, and sound mute state persist under `solar_farm_g0295_save_v1` with automatic schema validation, legacy 3-level migration into the 5-level campaign, and graceful fallback when `localStorage` is malformed or blocked.
 
 ---
 
@@ -78,21 +85,25 @@ Run the local headless browser regression suite on Windows (requires Windows Pow
 powershell -ExecutionPolicy Bypass -File tests/regression.ps1
 ```
 
-Checks covered:
-- Setup phase waiting for **Start**
-- Mouse blocked & valid placements and equipment budget tracking
+Checks covered (`17` assertions total):
+- Setup phase waiting for **Start**, mouse blocked & valid placements, and equipment budget tracking
 - Emulated mobile touch placement and `375 x 667` viewport fit
 - Keyboard `Remove` tool and budget restoration
-- **Pause** freezing simulation timers and **Resume** continuing
+- **Pause** freezing timers and **Resume** continuing
 - **Retry** from blackout resetting board, timers, metrics, and budget
-- Save persistence across reloads and **New Best!** visibility on tied, lower, and higher scores
+- Save persistence across reloads and **New Best!** badge on tied, lower, and higher scores
+- **Retry Same Layout** restoring starting equipment with fresh battery charge
+- Setup **Undo** across Place and Move, ignoring blocked actions, and clearing history on Start
+- Legacy 3-level save migration and progression across Levels `3 -> 4 -> 5` (`Campaign Complete!`)
+- **Cloud Drill** sweep execution, reset cleanup, and `localStorage` campaign save isolation
+- Zero uncaught JS runtime exceptions
 
 ---
 
 ## Project Structure
 
-- `index.html` — App shell, HUD, demand schedule bar, main menu, level select, How to Play, overlays, and toolbar
-- `css/style.css` — Responsive pixel-art styling, mobile `375 x 667` toolbar/HUD grid, and `prefers-reduced-motion` rules
-- `js/levels.js` — `GAME_CONFIG` simulation constants and level definitions (`LEVELS`)
-- `js/game.js` — Game state, Canvas pixel-art renderer, power/battery simulation, Free Build & Battery Drill, input handlers, and save sanitation
+- `index.html` — App shell, HUD, demand schedule bar, main menu, level select, How to Play, overlays, result chart/summary, inspector compare panel, and toolbar
+- `css/style.css` — Responsive pixel-art styling, mobile `375 x 667` toolbar/HUD grid, result history chart styling, stacked/side-by-side compare cards, and `prefers-reduced-motion` rules
+- `js/levels.js` — `GAME_CONFIG` simulation constants and 5-level campaign definitions (`LEVELS`)
+- `js/game.js` — Game state, Canvas pixel-art renderer, power/battery simulation, Free Build, Battery Drill & Cloud Drill, setup Undo, Retry Same Layout, shift history sampling/charting, inspector compare view, and save hardening
 - `tests/regression.ps1` — Repeatable headless browser regression test suite
