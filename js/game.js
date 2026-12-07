@@ -93,6 +93,13 @@
   const btnFreeReset = document.getElementById("btn-free-reset");
   const hintText = document.getElementById("hint-text");
   const hoverText = document.getElementById("hover-text");
+  const btnPinUnit = document.getElementById("btn-pin-unit");
+  const inspectCompareEl = document.getElementById("inspect-compare");
+  const comparePinnedTitle = document.getElementById("compare-pinned-title");
+  const comparePinnedBody = document.getElementById("compare-pinned-body");
+  const compareCurrentTitle = document.getElementById("compare-current-title");
+  const compareCurrentBody = document.getElementById("compare-current-body");
+  const btnClearPin = document.getElementById("btn-clear-pin");
 
   const levelListEl = document.getElementById("level-list");
   const resultBox = document.querySelector(".result-box");
@@ -152,6 +159,7 @@
     tool: "panel",  // 'panel' | 'battery' | 'move' | 'remove' | 'inspect'
     movingItem: null,
     inspectedTile: null,
+    pinnedUnitId: null,
     undoStack: [],
     startingLayout: null,
     scheduleExpanded: false,
@@ -441,6 +449,7 @@
     state.paused = false;
     state.movingItem = null;
     state.inspectedTile = null;
+    state.pinnedUnitId = null;
     state.undoStack = [];
     state.startingLayout = null;
     state.scheduleExpanded = false;
@@ -1156,6 +1165,9 @@
     state.nextEquipId = snap.nextEquipId;
     state.movingItem = null;
     state.inspectedTile = null;
+    if (state.pinnedUnitId && !getEquipmentById(state.pinnedUnitId)) {
+      state.pinnedUnitId = null;
+    }
     state.tapFeedback = null;
     setActionFeedback("Undid " + snap.label + ".", "info");
     evaluateGridMetrics();
@@ -1335,9 +1347,20 @@
     updateUI();
   }
 
+  function getEquipmentById(id) {
+    if (typeof id !== "number") return null;
+    for (let i = 0; i < state.equipment.length; i++) {
+      if (state.equipment[i].id === id) return state.equipment[i];
+    }
+    return null;
+  }
+
   function removeEquipmentAt(col, row) {
     const eq = getEquipmentAt(col, row);
     if (!eq) return false;
+    if (eq.id === state.pinnedUnitId) {
+      state.pinnedUnitId = null;
+    }
     state.equipment = state.equipment.filter(function (item) {
       return item !== eq;
     });
@@ -2011,6 +2034,92 @@
     hintText.className = toolInfo.isWarning ? "hint-text is-warning" : "hint-text";
     hintText.textContent = toolInfo.text;
     updateHoverReadout();
+    syncInspectCompareUI();
+  }
+
+  function formatCompareCardDetails(eq) {
+    if (!eq || !state.level || !state.grid[eq.row] || !state.grid[eq.row][eq.col]) {
+      return { title: "None", body: "" };
+    }
+    const tile = state.grid[eq.row][eq.col];
+    const underCloud = isTileUnderCloud(eq.col, eq.row, state.activeClouds);
+    const coords = "(" + (eq.col + 1) + "," + (eq.row + 1) + ")";
+    if (eq.type === "panel") {
+      const conds = [];
+      if (tile.type === "shade") conds.push("permanent shade");
+      if (underCloud) conds.push("cloud cover");
+      if (conds.length === 0) {
+        conds.push(state.sunFactor < 0.98 ? "sun " + Math.round(state.sunFactor * 100) + "%" : "full sun");
+      }
+      return {
+        title: "Solar Panel " + coords,
+        body: formatKw(eq.outputKw) + " kW · " + getTileLabel(tile.type) + " (" + conds.join(" + ") + ")"
+      };
+    }
+    const linkLabel = eq.connected ? "Connected" : "No link";
+    return {
+      title: "Battery " + coords,
+      body: linkLabel + " · " + Math.round(eq.charge) + "/" + CFG.BATTERY_CAPACITY + " kWh"
+    };
+  }
+
+  function syncInspectCompareUI() {
+    if (!btnPinUnit || !inspectCompareEl) return;
+
+    const isInspecting = state.screen === "playing" && state.tool === "inspect";
+    let pinnedEq = getEquipmentById(state.pinnedUnitId);
+    if (!pinnedEq && state.pinnedUnitId !== null) {
+      state.pinnedUnitId = null;
+    }
+
+    const inspectedEq = isInspecting && state.inspectedTile
+      ? getEquipmentAt(state.inspectedTile.col, state.inspectedTile.row)
+      : null;
+
+    if (isInspecting && inspectedEq) {
+      btnPinUnit.classList.remove("hidden");
+      btnPinUnit.disabled = state.paused;
+      btnPinUnit.textContent = pinnedEq && pinnedEq.id === inspectedEq.id ? "Unpin" : "Pin Unit";
+    } else {
+      btnPinUnit.classList.add("hidden");
+    }
+
+    if (!isInspecting || !pinnedEq) {
+      inspectCompareEl.classList.add("hidden");
+      return;
+    }
+
+    const pinnedDetails = formatCompareCardDetails(pinnedEq);
+    comparePinnedTitle.textContent = pinnedDetails.title;
+    comparePinnedBody.textContent = pinnedDetails.body;
+
+    let compareEq = null;
+    if (inspectedEq && inspectedEq.id !== pinnedEq.id) {
+      compareEq = inspectedEq;
+    } else if (state.hoverTile) {
+      const hoveredEq = getEquipmentAt(state.hoverTile.col, state.hoverTile.row);
+      if (hoveredEq && hoveredEq.id !== pinnedEq.id) {
+        compareEq = hoveredEq;
+      }
+    }
+
+    if (compareEq) {
+      const cmpDetails = formatCompareCardDetails(compareEq);
+      let extra = "";
+      if (pinnedEq.type === "panel" && compareEq.type === "panel") {
+        const diff = Math.round((compareEq.outputKw - pinnedEq.outputKw) * 10) / 10;
+        if (diff !== 0) {
+          extra = " (" + (diff > 0 ? "+" : "") + formatKw(diff) + " kW vs pinned)";
+        }
+      }
+      compareCurrentTitle.textContent = cmpDetails.title;
+      compareCurrentBody.textContent = cmpDetails.body + extra;
+    } else {
+      compareCurrentTitle.textContent = "Select another unit";
+      compareCurrentBody.textContent = "Select or hover another panel or battery to compare live.";
+    }
+
+    inspectCompareEl.classList.remove("hidden");
   }
 
   // =========================================================================
@@ -2730,8 +2839,14 @@
 
     // 8. Placement preview on hover, keyboard tile cursor, or brief touch tap feedback (only during gameplay)
     if (state.screen === "playing" && (state.phase === "setup" || state.phase === "running")) {
-      if (state.tool === "inspect" && state.inspectedTile) {
-        drawInspectHighlight(state.inspectedTile.col, state.inspectedTile.row, true);
+      if (state.tool === "inspect") {
+        const pinnedEq = getEquipmentById(state.pinnedUnitId);
+        if (pinnedEq) {
+          drawInspectHighlight(pinnedEq.col, pinnedEq.row, "pinned");
+        }
+        if (state.inspectedTile) {
+          drawInspectHighlight(state.inspectedTile.col, state.inspectedTile.row, true);
+        }
       }
       const previewTile = state.hoverTile || (state.boardFocused ? state.keyboardTile : null);
       if (previewTile) {
@@ -3326,11 +3441,21 @@
     );
   }
 
-  function drawInspectHighlight(col, row, isSelected) {
+  function drawInspectHighlight(col, row, mode) {
     const s = CFG.TILE_SIZE;
     const x = col * s;
     const y = row * s;
-    if (isSelected) {
+    if (mode === "pinned") {
+      ctx.strokeStyle = "#f2c94c";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 2, y + 2, s - 4, s - 4);
+      ctx.fillStyle = "#264158";
+      ctx.fillRect(x + 4, y + 4, 24, 12);
+      ctx.fillStyle = "#f2c94c";
+      ctx.font = "bold 8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("PIN", x + 16, y + 13);
+    } else if (mode === true) {
       ctx.fillStyle = "rgba(126, 196, 236, 0.22)";
       ctx.fillRect(x + 3, y + 3, s - 6, s - 6);
       ctx.strokeStyle = "#264158";
@@ -3596,6 +3721,24 @@
 
   if (btnUndo) {
     btnUndo.addEventListener("click", undoLastAction);
+  }
+
+  if (btnPinUnit) {
+    btnPinUnit.addEventListener("click", function () {
+      if (state.paused || state.tool !== "inspect" || !state.inspectedTile) return;
+      const eq = getEquipmentAt(state.inspectedTile.col, state.inspectedTile.row);
+      if (!eq) return;
+      state.pinnedUnitId = state.pinnedUnitId === eq.id ? null : eq.id;
+      updateUI();
+    });
+  }
+
+  if (btnClearPin) {
+    btnClearPin.addEventListener("click", function () {
+      if (state.paused) return;
+      state.pinnedUnitId = null;
+      updateUI();
+    });
   }
 
   if (btnPause) {

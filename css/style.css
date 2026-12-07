@@ -1768,6 +1768,78 @@ html, body {
   color: #8a5412;
 }
 
+.btn-pin-unit,
+.btn-clear-pin {
+  padding: 2px 8px;
+  font-size: 0.74rem;
+  background-color: #fbf7ea;
+  color: #264158;
+  border: 2px solid var(--border);
+  box-shadow: 1px 1px 0 var(--border);
+}
+
+.btn-pin-unit:hover:not(:disabled),
+.btn-clear-pin:hover:not(:disabled) {
+  background-color: #d8effc;
+}
+
+.inspect-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed #8fa38f;
+}
+
+.compare-card {
+  background-color: #fbf7ea;
+  border: 2px solid var(--border);
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.compare-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.compare-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  background-color: #f2c94c;
+  color: #1f4227;
+  border: 1px solid var(--border);
+}
+
+.compare-tag.tag-inspect {
+  background-color: #d8effc;
+  color: #264158;
+}
+
+.compare-title {
+  font-size: 0.8rem;
+  color: #1f4227;
+}
+
+.btn-clear-pin {
+  margin-left: auto;
+}
+
+.compare-card-body {
+  font-size: 0.76rem;
+  color: #264158;
+  font-weight: 600;
+}
+
 /* Buttons */
 .btn {
   appearance: none;
@@ -2008,6 +2080,17 @@ html, body {
     font-size: 0.75rem;
     min-height: 18px;
     gap: 4px;
+  }
+
+  .inspect-compare {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .btn-pin-unit,
+  .btn-clear-pin {
+    min-height: 36px;
+    padding: 4px 8px;
   }
 
   .panel-box {

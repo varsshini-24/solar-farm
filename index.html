@@ -410,6 +410,24 @@
         <div class="info-strip">
           <span id="hint-text" class="hint-text">Place a solar panel on a sunny tile.</span>
           <span id="hover-text" class="hover-text"></span>
+          <button id="btn-pin-unit" class="btn btn-small btn-pin-unit hidden" type="button">Pin Unit</button>
+        </div>
+        <div id="inspect-compare" class="inspect-compare hidden" aria-label="Equipment comparison">
+          <div class="compare-card compare-pinned-card">
+            <div class="compare-card-head">
+              <span class="compare-tag">Pinned</span>
+              <strong id="compare-pinned-title" class="compare-title">Panel</strong>
+              <button id="btn-clear-pin" class="btn btn-small btn-clear-pin" type="button">Clear Pin</button>
+            </div>
+            <div id="compare-pinned-body" class="compare-card-body"></div>
+          </div>
+          <div class="compare-card compare-current-card">
+            <div class="compare-card-head">
+              <span class="compare-tag tag-inspect">Comparing</span>
+              <strong id="compare-current-title" class="compare-title">Select another unit</strong>
+            </div>
+            <div id="compare-current-body" class="compare-card-body">Select another panel or battery on the board.</div>
+          </div>
         </div>
       </footer>
     </div>
