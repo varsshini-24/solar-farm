@@ -292,5 +292,58 @@ window.LEVELS = [
       { time: 30, demand: 38, label: "Afternoon settle" }
     ],
     tutorial: false
+  },
+
+  {
+    id: 7,
+    name: "Rolling Blackout",
+    subtitle: "Repeated cloud sweeps with a recovery recharge window between peaks",
+    tip: "Rolling Blackout — Spread panels across lanes and recharge connected batteries during the mid-shift dip.",
+    duration: 54,
+    cols: 8,
+    rows: 6,
+    budget: {
+      panels: 6,
+      batteries: 3
+    },
+    map: [
+      "....s...",
+      "..T.....",
+      ".....T..",
+      ".s....X.",
+      ".......R",
+      ".ppHpp.."
+    ],
+    sunlightCurve: [
+      { time: 0, factor: 1.0 }
+    ],
+    clouds: [
+      {
+        startTime: 10,
+        repeatEvery: 20,
+        rowStart: 0,
+        rowCount: 2,
+        widthCols: 3,
+        duration: 8,
+        warnBefore: 2.5
+      },
+      {
+        startTime: 20,
+        repeatEvery: 20,
+        rowStart: 2,
+        rowCount: 2,
+        widthCols: 3,
+        duration: 8,
+        warnBefore: 2.5
+      }
+    ],
+    demandSchedule: [
+      { time: 0,  demand: 32, label: "Initial reserve charge" },
+      { time: 12, demand: 74, label: "First rolling peak" },
+      { time: 24, demand: 30, label: "Recovery recharge" },
+      { time: 38, demand: 78, label: "Second rolling peak" },
+      { time: 49, demand: 36, label: "Grid recovery" }
+    ],
+    tutorial: false
   }
 ];
