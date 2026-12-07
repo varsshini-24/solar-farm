@@ -114,6 +114,7 @@
   const resultTotal = document.getElementById("result-total");
   const resultReplayList = document.getElementById("result-replay-list");
   const btnNextLevel = document.getElementById("btn-next-level");
+  const btnRetrySame = document.getElementById("btn-retry-same");
   const btnRetry = document.getElementById("btn-retry");
   const btnResultMenu = document.getElementById("btn-result-menu");
 
@@ -149,6 +150,7 @@
     movingItem: null,
     inspectedTile: null,
     undoStack: [],
+    startingLayout: null,
     scheduleExpanded: false,
     hoverTile: null, // { col, row }
     boardFocused: false,
@@ -435,6 +437,7 @@
     state.movingItem = null;
     state.inspectedTile = null;
     state.undoStack = [];
+    state.startingLayout = null;
     state.scheduleExpanded = false;
     state.hoverTile = null;
     state.boardFocused = false;
@@ -1314,8 +1317,42 @@
 
   function startShift() {
     if (state.screen !== "playing" || state.phase !== "setup" || state.paused) return;
+    state.startingLayout = {
+      equipment: cloneEquipmentList(state.equipment).map(function (eq) {
+        eq.charge = 0;
+        return eq;
+      }),
+      remaining: {
+        panels: state.remaining.panels,
+        batteries: state.remaining.batteries
+      },
+      nextEquipId: state.nextEquipId
+    };
     state.phase = "running";
     state.undoStack = [];
+    evaluateGridMetrics();
+    updateUI();
+  }
+
+  function retryWithSameLayout() {
+    if (!state.level || !state.startingLayout) {
+      loadLevel(state.levelIndex, false);
+      return;
+    }
+    const savedLayout = state.startingLayout;
+    clearPendingTransition();
+    loadLevel(state.levelIndex, false);
+    state.equipment = cloneEquipmentList(savedLayout.equipment).map(function (eq) {
+      eq.charge = 0;
+      return eq;
+    });
+    state.remaining = {
+      panels: savedLayout.remaining.panels,
+      batteries: savedLayout.remaining.batteries
+    };
+    state.nextEquipId = savedLayout.nextEquipId;
+    state.startingLayout = savedLayout;
+    setActionFeedback("Starting layout restored — adjust equipment or press Start.", "info");
     evaluateGridMetrics();
     updateUI();
   }
@@ -2454,6 +2491,9 @@
 
     const hasNext = won && state.levelIndex + 1 < LEVELS.length;
     btnNextLevel.classList.toggle("hidden", !hasNext);
+    if (btnRetrySame) {
+      btnRetrySame.classList.toggle("hidden", !state.startingLayout);
+    }
     if (btnRetry) {
       btnRetry.classList.toggle("hidden", isCampaignComplete);
       btnRetry.textContent = won ? "Replay" : "Retry";
@@ -3508,6 +3548,10 @@
       startLevelWithTransition(state.levelIndex + 1);
     }
   });
+
+  if (btnRetrySame) {
+    btnRetrySame.addEventListener("click", retryWithSameLayout);
+  }
 
   document.getElementById("btn-retry").addEventListener("click", function () {
     loadLevel(state.levelIndex, false);
