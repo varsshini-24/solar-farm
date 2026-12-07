@@ -2,7 +2,7 @@
 
 Build your farm. Keep the grid powered.
 
-Solar Farm is an offline-ready, zero-dependency 2D solar grid strategy game built with vanilla HTML5 Canvas, CSS3, and JavaScript. Place solar panels on sunny land, connect battery storage to your power lines, adapt to moving clouds, terrain divides, and evening sunlight drops, and keep electricity supply ahead of rising farm demand across five campaign shifts.
+Solar Farm is an offline-ready, zero-dependency 2D solar grid strategy game built with vanilla HTML5 Canvas, CSS3, and JavaScript. Place solar panels on sunny land, connect battery storage to your power lines, adapt to moving clouds, terrain divides, and evening sunlight drops, and keep electricity supply ahead of rising farm demand across eight campaign shifts.
 
 ---
 
@@ -56,6 +56,12 @@ Each level starts in **Setup** mode so you can plan your layout before pressing 
    - *Objective*: Bridge two rocky sunny basins separated by a permanent shaded center ridge (`cols 3–4`) by spreading sunny panels across both regions and anchoring batteries beside the lower power line (`34 -> 62 -> 36 -> 60 kW`).
 5. **Level 5 — Storm Front** (`8 x 6`, `50s`, Budget: `6` Panels, `3` Batteries)
    - *Objective*: Spread panels across top and mid lanes to weather two staggered sweeping cloud squalls (`14s` and `24s`) and charge connected batteries early for the late `78 kW` storm surge (`30 -> 46 -> 46 -> 32 -> 78 kW`).
+6. **Level 6 — Narrow Valley** (`7 x 5`, `40s`, Budget: `5` Panels, `2` Batteries)
+   - *Objective*: Place five solar panels cleanly into sunny canyon pockets while keeping space along the central power line for two connected batteries (`30 -> 62 -> 38 kW`).
+7. **Level 7 — Rolling Blackout** (`8 x 6`, `54s`, Budget: `6` Panels, `3` Batteries)
+   - *Objective*: Weather repeated cloud sweeps and recharge connected batteries during the mid-shift dip between two steep rolling demand peaks (`32 -> 74 -> 30 -> 78 -> 36 kW`).
+8. **Level 8 — Last Light** (`8 x 6`, `56s`, Budget: `6` Panels, `3` Batteries)
+   - *Objective*: Build early reserve across three connected batteries while sunlight is full, weather staggered cloud passes, and sustain a late twilight surge as sunlight dims to `45%` (`28 -> 46 -> 30 -> 54 kW`).
 
 ---
 
@@ -73,7 +79,7 @@ Access **Free Build** directly from the main menu without affecting saved campai
 
 - **Shift Performance Summary & History Chart**: Win and blackout screens summarize time with demand met (`%` and seconds, excluding setup/paused time), peak demand reached (`kW`), lowest battery reserve, and a compact Supply vs. Demand SVG shift chart highlighting shortage intervals alongside an accessible text summary.
 - **Reduced Motion**: Respects `prefers-reduced-motion: reduce` across CSS animations/transitions and decorative Canvas effects while keeping cloud warnings, highlights, and simulation timing unchanged.
-- **Resilient Save Data**: Campaign unlocks, per-level best scores, and sound mute state persist under `solar_farm_g0295_save_v1` with automatic schema validation, legacy 3-level migration into the 5-level campaign, and graceful fallback when `localStorage` is malformed or blocked.
+- **Resilient Save Data**: Campaign unlocks, per-level best scores, and sound mute state persist under `solar_farm_g0295_save_v1` with automatic schema validation, seamless save migration across campaign expansions (for example, Level 5 clears automatically unlock Level 6 without replaying Level 5), and graceful fallback when `localStorage` is malformed or blocked.
 
 ---
 
@@ -104,6 +110,6 @@ Checks covered (`17` assertions total):
 
 - `index.html` — App shell, HUD, demand schedule bar, main menu, level select, How to Play, overlays, result chart/summary, inspector compare panel, and toolbar
 - `css/style.css` — Responsive pixel-art styling, mobile `375 x 667` toolbar/HUD grid, result history chart styling, stacked/side-by-side compare cards, and `prefers-reduced-motion` rules
-- `js/levels.js` — `GAME_CONFIG` simulation constants and 5-level campaign definitions (`LEVELS`)
+- `js/levels.js` — `GAME_CONFIG` simulation constants and 8-level campaign definitions (`LEVELS`)
 - `js/game.js` — Game state, Canvas pixel-art renderer, power/battery simulation, Free Build, Battery Drill & Cloud Drill, setup Undo, Retry Same Layout, shift history sampling/charting, inspector compare view, and save hardening
 - `tests/regression.ps1` — Repeatable headless browser regression test suite

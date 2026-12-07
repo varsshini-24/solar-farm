@@ -345,5 +345,60 @@ window.LEVELS = [
       { time: 49, demand: 36, label: "Grid recovery" }
     ],
     tutorial: false
+  },
+
+  {
+    id: 8,
+    name: "Last Light",
+    subtitle: "Fading twilight, staggered clouds, and a final evening surge",
+    tip: "Last Light — Connect all three batteries and build surplus early before twilight dims and the final surge arrives.",
+    duration: 56,
+    cols: 8,
+    rows: 6,
+    budget: {
+      panels: 6,
+      batteries: 3
+    },
+    map: [
+      "R......R",
+      "..T..s..",
+      "...s..T.",
+      ".X......",
+      "s......s",
+      ".ppHppp."
+    ],
+    sunlightCurve: [
+      { time: 0,  factor: 1.0 },
+      { time: 22, factor: 1.0 },
+      { time: 42, factor: 0.7 },
+      { time: 56, factor: 0.45 }
+    ],
+    clouds: [
+      {
+        startTime: 16,
+        repeatEvery: 22,
+        rowStart: 0,
+        rowCount: 2,
+        widthCols: 3,
+        duration: 8,
+        warnBefore: 2.5
+      },
+      {
+        startTime: 26,
+        repeatEvery: 22,
+        rowStart: 2,
+        rowCount: 2,
+        widthCols: 3,
+        duration: 8,
+        warnBefore: 2.5
+      }
+    ],
+    demandSchedule: [
+      { time: 0,  demand: 28, label: "Golden hour charge" },
+      { time: 22, demand: 46, label: "Twilight load" },
+      { time: 34, demand: 30, label: "Reserve top-up" },
+      { time: 44, demand: 54, label: "Last light surge" }
+    ],
+    tutorial: false
   }
 ];

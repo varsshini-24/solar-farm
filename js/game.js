@@ -2465,6 +2465,40 @@
           "<rect x='102' y='56' width='10' height='5' fill='#222b24'/>" +
           "<rect x='103' y='57' width='8' height='3' fill='#4ec961'/>" +
         "</svg>"
+    },
+    8: {
+      description: "Store early surplus and manage reserves across fading dusk and staggered clouds.",
+      previewSvg:
+        "<svg viewBox='0 0 160 76' shape-rendering='crispEdges' aria-hidden='true'>" +
+          "<rect x='0' y='0' width='160' height='9' fill='#264158'/>" +
+          "<rect x='0' y='9' width='160' height='8' fill='#7c4f58'/>" +
+          "<rect x='0' y='17' width='160' height='7' fill='#d4833f'/>" +
+          "<rect x='122' y='13' width='16' height='11' fill='#f2c94c'/>" +
+          "<rect x='126' y='16' width='8' height='8' fill='#fae078'/>" +
+          "<rect x='0' y='24' width='160' height='52' fill='#5e7e4c'/>" +
+          "<rect x='12' y='12' width='44' height='11' fill='#d8effc'/>" +
+          "<rect x='10' y='25' width='52' height='16' fill='#1c3452' fill-opacity='0.36'/>" +
+          "<rect x='84' y='34' width='58' height='16' fill='#1c3452' fill-opacity='0.36'/>" +
+          "<rect x='18' y='28' width='22' height='15' fill='#e4eae8'/>" +
+          "<rect x='20' y='30' width='18' height='11' fill='#1b3654'/>" +
+          "<rect x='22' y='32' width='6' height='7' fill='#2f6ea8'/>" +
+          "<rect x='30' y='32' width='6' height='7' fill='#2f6ea8'/>" +
+          "<rect x='98' y='28' width='22' height='15' fill='#e4eae8'/>" +
+          "<rect x='100' y='30' width='18' height='11' fill='#1b3654'/>" +
+          "<rect x='102' y='32' width='6' height='7' fill='#2f6ea8'/>" +
+          "<rect x='110' y='32' width='6' height='7' fill='#2f6ea8'/>" +
+          "<rect x='16' y='64' width='128' height='4' fill='#2b4254'/>" +
+          "<rect x='16' y='65' width='128' height='2' fill='#7ec4ec'/>" +
+          "<rect x='42' y='52' width='14' height='16' fill='#cfd6d9'/>" +
+          "<rect x='44' y='56' width='10' height='5' fill='#222b24'/>" +
+          "<rect x='45' y='57' width='8' height='3' fill='#4ec961'/>" +
+          "<rect x='72' y='52' width='14' height='16' fill='#cfd6d9'/>" +
+          "<rect x='74' y='56' width='10' height='5' fill='#222b24'/>" +
+          "<rect x='75' y='57' width='8' height='3' fill='#4ec961'/>" +
+          "<rect x='102' y='52' width='14' height='16' fill='#cfd6d9'/>" +
+          "<rect x='104' y='56' width='10' height='5' fill='#222b24'/>" +
+          "<rect x='105' y='57' width='8' height='3' fill='#4ec961'/>" +
+        "</svg>"
     }
   };
 
