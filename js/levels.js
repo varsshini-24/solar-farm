@@ -261,5 +261,36 @@ window.LEVELS = [
       { time: 40, demand: 78, label: "Late storm spike" }
     ],
     tutorial: false
+  },
+
+  {
+    id: 6,
+    name: "Narrow Valley",
+    subtitle: "Fit five sunny panels and two linked batteries into canyon pockets",
+    tip: "Narrow Valley — Pack panels into sunny pockets and use shaded corners for connected batteries.",
+    duration: 40,
+    cols: 7,
+    rows: 5,
+    budget: {
+      panels: 5,
+      batteries: 2
+    },
+    map: [
+      "RR..RRR",
+      "R..s..R",
+      "RRs.sRR",
+      "RR.p.RR",
+      "RRRHRRR"
+    ],
+    sunlightCurve: [
+      { time: 0, factor: 1.0 }
+    ],
+    clouds: [],
+    demandSchedule: [
+      { time: 0,  demand: 30, label: "Valley warmup" },
+      { time: 16, demand: 62, label: "Sustained canyon peak" },
+      { time: 30, demand: 38, label: "Afternoon settle" }
+    ],
+    tutorial: false
   }
 ];

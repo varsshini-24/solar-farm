@@ -351,6 +351,16 @@
       clean.soundEnabled = rawObj.soundEnabled;
     }
 
+    // Migrate post-L5 completed saves cleanly when new campaign levels are added
+    for (let i = 4; i < list.length - 1; i++) {
+      const pos = i + 1;
+      if (clean.unlockedLevel >= pos && clean.bestScores[list[i].id] > 0) {
+        clean.unlockedLevel = Math.max(clean.unlockedLevel, Math.min(maxUnlocked, pos + 1));
+      } else {
+        break;
+      }
+    }
+
     return clean;
   }
 
@@ -2395,6 +2405,34 @@
           "<rect x='68' y='52' width='14' height='16' fill='#cfd6d9'/>" +
           "<rect x='70' y='56' width='10' height='5' fill='#222b24'/>" +
           "<rect x='71' y='57' width='8' height='3' fill='#4ec961'/>" +
+        "</svg>"
+    },
+    6: {
+      description: "Pack sunny canyon pockets cleanly while leaving space for two linked batteries.",
+      previewSvg:
+        "<svg viewBox='0 0 160 76' shape-rendering='crispEdges' aria-hidden='true'>" +
+          "<rect x='0' y='0' width='160' height='20' fill='#9ad4f5'/>" +
+          "<rect x='0' y='20' width='160' height='56' fill='#97bf73'/>" +
+          "<rect x='0' y='12' width='36' height='64' fill='#768083'/>" +
+          "<rect x='6' y='16' width='22' height='14' fill='#a3adb0'/>" +
+          "<rect x='124' y='12' width='36' height='64' fill='#768083'/>" +
+          "<rect x='132' y='16' width='22' height='14' fill='#a3adb0'/>" +
+          "<rect x='42' y='26' width='24' height='18' fill='#e4eae8'/>" +
+          "<rect x='44' y='28' width='20' height='14' fill='#1b3654'/>" +
+          "<rect x='46' y='30' width='7' height='10' fill='#2f6ea8'/>" +
+          "<rect x='55' y='30' width='7' height='10' fill='#2f6ea8'/>" +
+          "<rect x='94' y='26' width='24' height='18' fill='#e4eae8'/>" +
+          "<rect x='96' y='28' width='20' height='14' fill='#1b3654'/>" +
+          "<rect x='98' y='30' width='7' height='10' fill='#2f6ea8'/>" +
+          "<rect x='107' y='30' width='7' height='10' fill='#2f6ea8'/>" +
+          "<rect x='74' y='52' width='12' height='24' fill='#2b4254'/>" +
+          "<rect x='77' y='52' width='6' height='24' fill='#7ec4ec'/>" +
+          "<rect x='52' y='52' width='16' height='18' fill='#cfd6d9'/>" +
+          "<rect x='54' y='56' width='12' height='5' fill='#222b24'/>" +
+          "<rect x='55' y='57' width='10' height='3' fill='#4ec961'/>" +
+          "<rect x='92' y='52' width='16' height='18' fill='#cfd6d9'/>" +
+          "<rect x='94' y='56' width='12' height='5' fill='#222b24'/>" +
+          "<rect x='95' y='57' width='10' height='3' fill='#4ec961'/>" +
         "</svg>"
     }
   };
