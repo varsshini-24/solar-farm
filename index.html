@@ -312,6 +312,18 @@
                 <div class="perf-row"><span>Peak demand</span><strong id="perf-peak-demand">0 kW</strong></div>
                 <div class="perf-row"><span>Lowest battery reserve</span><strong id="perf-lowest-battery">None</strong></div>
               </div>
+              <div id="result-chart-box" class="chart-box hidden">
+                <div class="chart-header">
+                  <span class="chart-title">Shift Supply vs. Demand</span>
+                  <div class="chart-legend" aria-hidden="true">
+                    <span class="legend-tag"><i class="chart-swatch swatch-supply"></i>Supply</span>
+                    <span class="legend-tag"><i class="chart-swatch swatch-demand"></i>Demand</span>
+                    <span class="legend-tag"><i class="chart-swatch swatch-shortage"></i>Shortage</span>
+                  </div>
+                </div>
+                <div id="result-chart-svg" class="chart-svg-wrap"></div>
+                <p id="result-chart-summary" class="chart-summary-text"></p>
+              </div>
               <div id="result-campaign-list" class="campaign-summary hidden"></div>
               <div id="result-total-row" class="result-total-row hidden">Total best score: <strong id="result-total">0</strong></div>
             </div>

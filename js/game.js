@@ -109,6 +109,9 @@
   const perfDemandMet = document.getElementById("perf-demand-met");
   const perfPeakDemand = document.getElementById("perf-peak-demand");
   const perfLowestBattery = document.getElementById("perf-lowest-battery");
+  const resultChartBox = document.getElementById("result-chart-box");
+  const resultChartSvg = document.getElementById("result-chart-svg");
+  const resultChartSummary = document.getElementById("result-chart-summary");
   const resultCampaignList = document.getElementById("result-campaign-list");
   const resultTotalRow = document.getElementById("result-total-row");
   const resultTotal = document.getElementById("result-total");
@@ -197,6 +200,8 @@
       minBatteryKwh: null,
       minBatteryPct: null
     },
+    shiftHistory: [],
+    historySampleAcc: 0,
     audio: audioState,
     lastTickTime: performance.now()
   };
@@ -476,6 +481,8 @@
       minBatteryKwh: null,
       minBatteryPct: null
     };
+    state.shiftHistory = [];
+    state.historySampleAcc = 0;
 
     canvas.width = level.cols * CFG.TILE_SIZE;
     canvas.height = level.rows * CFG.TILE_SIZE;
@@ -946,6 +953,13 @@
       }
     }
 
+    const sampleInterval = Math.max(0.5, (level.duration || 45) / 40);
+    state.historySampleAcc += dt;
+    if (state.historySampleAcc >= sampleInterval && state.shiftHistory.length < 47) {
+      state.historySampleAcc = 0;
+      recordShiftHistorySample();
+    }
+
     if (state.blackout >= 100) {
       finishLevel(false);
       return;
@@ -955,6 +969,27 @@
       finishLevel(true);
       return;
     }
+  }
+
+  function recordShiftHistorySample() {
+    if (isPracticeMode() || state.shiftHistory.length >= 48) return;
+    const supplyKw = Math.round((state.totalGenKw + state.batteryDischargeKw) * 10) / 10;
+    const tVal = Math.round(state.metrics.activeSeconds * 10) / 10;
+    const last = state.shiftHistory[state.shiftHistory.length - 1];
+    if (
+      last &&
+      Math.abs(tVal - last.t) < 0.05 &&
+      last.supplyKw === supplyKw &&
+      last.demandKw === state.currentDemandKw
+    ) {
+      return;
+    }
+    state.shiftHistory.push({
+      t: tVal,
+      supplyKw: supplyKw,
+      demandKw: state.currentDemandKw,
+      shortage: !state.demandMet
+    });
   }
 
   function updateBatteryDrillProgress(dt, connectedBatteries) {
@@ -1041,6 +1076,7 @@
 
   function finishLevel(won) {
     if (isPracticeMode()) return;
+    recordShiftHistorySample();
     state.paused = false;
     state.phase = won ? "won" : "lost";
     const levelId = state.level.id;
@@ -1331,6 +1367,10 @@
     state.phase = "running";
     state.undoStack = [];
     evaluateGridMetrics();
+    state.demandMet = state.totalGenKw >= state.currentDemandKw;
+    state.shiftHistory = [];
+    state.historySampleAcc = 0;
+    recordShiftHistorySample();
     updateUI();
   }
 
@@ -2388,6 +2428,104 @@
     return total;
   }
 
+  function renderShiftHistoryChart() {
+    if (!resultChartBox || !resultChartSvg || !resultChartSummary) return;
+    const samples = state.shiftHistory;
+    if (!Array.isArray(samples) || samples.length === 0) {
+      resultChartBox.classList.add("hidden");
+      return;
+    }
+
+    const w = 280;
+    const h = 84;
+    const padL = 26;
+    const padR = 8;
+    const padT = 8;
+    const padB = 16;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+
+    let maxKw = 20;
+    let minSup = samples[0].supplyKw;
+    let maxSup = samples[0].supplyKw;
+    let minDem = samples[0].demandKw;
+    let maxDem = samples[0].demandKw;
+    let shortageCount = 0;
+
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      if (s.supplyKw > maxKw) maxKw = s.supplyKw;
+      if (s.demandKw > maxKw) maxKw = s.demandKw;
+      if (s.supplyKw < minSup) minSup = s.supplyKw;
+      if (s.supplyKw > maxSup) maxSup = s.supplyKw;
+      if (s.demandKw < minDem) minDem = s.demandKw;
+      if (s.demandKw > maxDem) maxDem = s.demandKw;
+      if (s.shortage) shortageCount++;
+    }
+    maxKw = Math.ceil(maxKw / 10) * 10;
+    const maxT = Math.max(1, samples[samples.length - 1].t);
+
+    function xPos(idx) {
+      if (samples.length === 1) return padL + plotW / 2;
+      if (maxT > 0 && samples[samples.length - 1].t > 0) {
+        return padL + (samples[idx].t / maxT) * plotW;
+      }
+      return padL + (idx / Math.max(1, samples.length - 1)) * plotW;
+    }
+    function yPos(kw) {
+      return padT + plotH - (Math.max(0, kw) / maxKw) * plotH;
+    }
+
+    let shortageRects = "";
+    for (let i = 0; i < samples.length; i++) {
+      if (!samples[i].shortage) continue;
+      const xStart = i === 0 ? padL : (xPos(i - 1) + xPos(i)) / 2;
+      const xEnd = i === samples.length - 1 ? (padL + plotW) : (xPos(i) + xPos(i + 1)) / 2;
+      const rectW = Math.max(4, xEnd - xStart);
+      shortageRects +=
+        "<rect x='" + xStart.toFixed(1) + "' y='" + padT + "' width='" + rectW.toFixed(1) + "' height='" + plotH + "' fill='rgba(169, 68, 56, 0.24)'/>" +
+        "<rect x='" + xStart.toFixed(1) + "' y='" + (padT + plotH - 3) + "' width='" + rectW.toFixed(1) + "' height='3' fill='#a94438'/>";
+    }
+
+    const supplyPts = [];
+    const demandPts = [];
+    for (let i = 0; i < samples.length; i++) {
+      const x = xPos(i).toFixed(1);
+      supplyPts.push(x + "," + yPos(samples[i].supplyKw).toFixed(1));
+      demandPts.push(x + "," + yPos(samples[i].demandKw).toFixed(1));
+    }
+
+    const summaryText =
+      samples.length + " samples (" + Math.round(maxT) + "s active): Supply " +
+      formatKw(minSup) + "–" + formatKw(maxSup) + " kW, Demand " +
+      formatKw(minDem) + "–" + formatKw(maxDem) + " kW; " +
+      (shortageCount === 0 ? "no shortage periods." : shortageCount + " shortage sample" + (shortageCount === 1 ? "" : "s") + ".");
+
+    const supplyShape = samples.length === 1
+      ? "<circle cx='" + xPos(0).toFixed(1) + "' cy='" + yPos(samples[0].supplyKw).toFixed(1) + "' r='3.5' fill='#3a7346'/>"
+      : "<polyline fill='none' stroke='#3a7346' stroke-width='2.5' points='" + supplyPts.join(" ") + "'/>";
+    const demandShape = samples.length === 1
+      ? "<circle cx='" + xPos(0).toFixed(1) + "' cy='" + yPos(samples[0].demandKw).toFixed(1) + "' r='3' fill='#264158'/>"
+      : "<polyline fill='none' stroke='#264158' stroke-width='2' stroke-dasharray='4 3' points='" + demandPts.join(" ") + "'/>";
+
+    resultChartSvg.innerHTML =
+      "<svg viewBox='0 0 " + w + " " + h + "' role='img' aria-label='" + summaryText.replace(/'/g, "") + "'>" +
+        "<line x1='" + padL + "' y1='" + padT + "' x2='" + padL + "' y2='" + (padT + plotH) + "' stroke='#2c382e' stroke-width='1'/>" +
+        "<line x1='" + padL + "' y1='" + (padT + plotH) + "' x2='" + (padL + plotW) + "' y2='" + (padT + plotH) + "' stroke='#2c382e' stroke-width='1'/>" +
+        "<line x1='" + padL + "' y1='" + (padT + plotH / 2).toFixed(1) + "' x2='" + (padL + plotW) + "' y2='" + (padT + plotH / 2).toFixed(1) + "' stroke='#d9d0b8' stroke-width='1'/>" +
+        shortageRects +
+        demandShape +
+        supplyShape +
+        "<text x='" + (padL - 3) + "' y='" + (padT + 7) + "' font-size='8' font-family='monospace' text-anchor='end' fill='#46604b'>" + maxKw + "</text>" +
+        "<text x='" + (padL - 3) + "' y='" + (padT + plotH) + "' font-size='8' font-family='monospace' text-anchor='end' fill='#46604b'>0</text>" +
+        "<text x='" + padL + "' y='" + (h - 4) + "' font-size='8' font-family='monospace' text-anchor='start' fill='#46604b'>0s</text>" +
+        "<text x='" + (padL + plotW) + "' y='" + (h - 4) + "' font-size='8' font-family='monospace' text-anchor='end' fill='#46604b'>" + Math.round(maxT) + "s</text>" +
+      "</svg>";
+
+    resultChartSummary.textContent = summaryText;
+    resultChartBox.classList.remove("hidden");
+  }
+
   function showResultOverlay(won, finalScore, isNewBest) {
     const lvl = state.level;
     const isCampaignComplete = won && state.levelIndex === LEVELS.length - 1;
@@ -2447,6 +2585,8 @@
       }
       resultPerfSummary.classList.remove("hidden");
     }
+
+    renderShiftHistoryChart();
 
     if (isCampaignComplete) {
       let total = 0;
