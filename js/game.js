@@ -51,6 +51,7 @@
   const btnPause = document.getElementById("btn-pause");
   const btnRestart = document.getElementById("btn-restart");
   const btnBatteryDrill = document.getElementById("btn-battery-drill");
+  const btnCloudDrill = document.getElementById("btn-cloud-drill");
   const btnMenu = document.getElementById("btn-menu");
   const pauseMeta = document.getElementById("pause-meta");
   const btnPauseResume = document.getElementById("btn-pause-resume");
@@ -67,6 +68,7 @@
   const hudSupplyStatus = document.getElementById("hud-supply-status");
   const hudNextDemand = document.getElementById("hud-next-demand");
   const btnToggleSchedule = document.getElementById("btn-toggle-schedule");
+  const btnCloudSweep = document.getElementById("btn-cloud-sweep");
   const hudSchedulePanel = document.getElementById("hud-schedule-panel");
   const scheduleSegmentsEl = document.getElementById("schedule-segments");
   const scheduleNowMarker = document.getElementById("schedule-now-marker");
@@ -130,7 +132,7 @@
   // Game runtime state
   const state = {
     screen: "menu", // 'menu' | 'playing'
-    mode: "campaign", // 'campaign' | 'freebuild' | 'drill'
+    mode: "campaign", // 'campaign' | 'freebuild' | 'drill' | 'cloud-drill'
     phase: "setup", // 'setup' | 'running' | 'won' | 'lost'
     paused: false,
     isBooting: true,
@@ -172,6 +174,17 @@
       spikeDemand: 28,
       spikeHold: 0,
       spikeTarget: 2.5
+    },
+    cloudDrill: {
+      sweepActive: false,
+      sweepElapsed: 0,
+      warnBefore: 1.0,
+      sweepDuration: 5.0,
+      runsCompleted: 0,
+      baselineKw: 0,
+      minKwDuringSweep: null,
+      maxDropKw: 0,
+      lastResultText: ""
     },
     metrics: {
       activeSeconds: 0,
@@ -395,8 +408,12 @@
     return state.mode === "drill";
   }
 
+  function isCloudDrillMode() {
+    return state.mode === "cloud-drill";
+  }
+
   function isPracticeMode() {
-    return state.mode === "freebuild" || state.mode === "drill";
+    return state.mode === "freebuild" || state.mode === "drill" || state.mode === "cloud-drill";
   }
 
   function loadLevel(index, isMenuPreview, mode) {
@@ -434,6 +451,17 @@
       spikeDemand: 28,
       spikeHold: 0,
       spikeTarget: 2.5
+    };
+    state.cloudDrill = {
+      sweepActive: false,
+      sweepElapsed: 0,
+      warnBefore: 1.0,
+      sweepDuration: 5.0,
+      runsCompleted: 0,
+      baselineKw: 0,
+      minKwDuringSweep: null,
+      maxDropKw: 0,
+      lastResultText: ""
     };
     state.metrics = {
       activeSeconds: 0,
@@ -613,6 +641,31 @@
   function computeCloudState(level, elapsed) {
     const activeClouds = [];
     const warningLanes = [];
+
+    if (isCloudDrillMode()) {
+      const cd = state.cloudDrill;
+      if (cd && cd.sweepActive) {
+        if (cd.sweepElapsed < cd.warnBefore) {
+          warningLanes.push({
+            rowStart: 0,
+            rowCount: 2,
+            timeLeft: cd.warnBefore - cd.sweepElapsed
+          });
+        } else if (cd.sweepElapsed <= cd.warnBefore + cd.sweepDuration) {
+          const widthCols = 3;
+          const progress = (cd.sweepElapsed - cd.warnBefore) / cd.sweepDuration;
+          const leftCol = -widthCols + progress * (level.cols + widthCols);
+          activeClouds.push({
+            leftCol: leftCol,
+            rightCol: leftCol + widthCols,
+            rowStart: 0,
+            rowCount: 2
+          });
+        }
+      }
+      return { activeClouds: activeClouds, warningLanes: warningLanes };
+    }
+
     const clouds = level.clouds || [];
 
     for (let i = 0; i < clouds.length; i++) {
@@ -718,6 +771,10 @@
       state.currentDemandKw = stage === "spike" ? state.drill.spikeDemand : baseline;
       state.demandLabel =
         stage === "spike" ? "Drill spike" : (stage === "complete" ? "Drill complete" : "Drill baseline");
+      state.nextDemand = null;
+    } else if (isCloudDrillMode()) {
+      state.currentDemandKw = level.demandSchedule[0].demand;
+      state.demandLabel = state.cloudDrill.sweepActive ? "Cloud sweep active" : "Cloud practice lane";
       state.nextDemand = null;
     } else {
       const dState = getDemandState(level, state.elapsed);
@@ -851,6 +908,11 @@
       return;
     }
 
+    if (isCloudDrillMode()) {
+      updateCloudDrillProgress(dt);
+      return;
+    }
+
     if (practice) return;
 
     // Accumulate campaign shift performance metrics (excludes paused & setup time)
@@ -927,6 +989,47 @@
           updateUI();
         }
       }
+    }
+  }
+
+  function startCloudDrillSweep() {
+    if (!isCloudDrillMode() || state.paused) return;
+    const cd = state.cloudDrill;
+    cd.sweepActive = true;
+    cd.sweepElapsed = 0;
+    cd.baselineKw = state.totalGenKw;
+    cd.minKwDuringSweep = state.totalGenKw;
+    cd.maxDropKw = 0;
+    state.actionFeedback = null;
+    evaluateGridMetrics();
+    updateUI();
+  }
+
+  function updateCloudDrillProgress(dt) {
+    const cd = state.cloudDrill;
+    if (!cd.sweepActive) return;
+
+    cd.sweepElapsed += dt;
+    if (cd.sweepElapsed >= cd.warnBefore) {
+      if (cd.minKwDuringSweep === null || state.totalGenKw < cd.minKwDuringSweep) {
+        cd.minKwDuringSweep = state.totalGenKw;
+      }
+      const drop = Math.max(0, Math.round((cd.baselineKw - state.totalGenKw) * 10) / 10);
+      if (drop > cd.maxDropKw) {
+        cd.maxDropKw = drop;
+      }
+    }
+
+    if (cd.sweepElapsed >= cd.warnBefore + cd.sweepDuration) {
+      cd.sweepActive = false;
+      cd.sweepElapsed = 0;
+      cd.runsCompleted += 1;
+      const minKw = cd.minKwDuringSweep === null ? cd.baselineKw : cd.minKwDuringSweep;
+      cd.lastResultText =
+        "Sweep #" + cd.runsCompleted + ": " + formatKw(cd.baselineKw) + " kW baseline → " +
+        formatKw(minKw) + " kW min (-" + formatKw(cd.maxDropKw) + " kW drop)";
+      evaluateGridMetrics();
+      updateUI();
     }
   }
 
@@ -1462,15 +1565,21 @@
     const level = state.level;
     const practice = isPracticeMode();
     const drillMode = isDrillMode();
+    const cloudDrillMode = isCloudDrillMode();
     hudLevel.textContent = drillMode
       ? "Battery Drill: " + level.name
-      : (practice ? "Free Build: " + level.name : "Level " + level.id + ": " + level.name);
+      : (cloudDrillMode ? "Cloud Drill: " + level.name : (practice ? "Free Build: " + level.name : "Level " + level.id + ": " + level.name));
     hudSun.textContent = Math.round(state.sunFactor * 100) + "%";
     if (drillMode) {
       const stage = state.drill.stage;
       hudTime.textContent = stage === "complete"
         ? "Done"
         : (stage === "spike" ? formatTime(Math.max(0, state.drill.spikeTarget - state.drill.spikeHold)) : "Drill");
+    } else if (cloudDrillMode) {
+      const cd = state.cloudDrill;
+      hudTime.textContent = cd.sweepActive
+        ? formatTime(Math.max(0, (cd.warnBefore + cd.sweepDuration) - cd.sweepElapsed))
+        : (cd.runsCompleted > 0 ? "Runs: " + cd.runsCompleted : "Drill");
     } else {
       hudTime.textContent = practice ? "No timer" : formatTime(level.duration - state.elapsed);
     }
@@ -1543,13 +1652,42 @@
       }
       markerNextDemand.classList.add("hidden");
       if (btnToggleSchedule) btnToggleSchedule.classList.add("hidden");
+      if (btnCloudSweep) btnCloudSweep.classList.add("hidden");
       if (hudSchedulePanel) hudSchedulePanel.classList.add("hidden");
+    } else if (cloudDrillMode) {
+      const cd = state.cloudDrill;
+      const panels = state.equipment.filter(function (e) { return e.type === "panel"; });
+      const upperCount = panels.filter(function (p) { return p.row <= 1; }).length;
+      const lowerCount = panels.filter(function (p) { return p.row >= 2; }).length;
+      if (cd.sweepActive) {
+        hudNextDemand.textContent =
+          "Cloud sweeping upper lane — live output " + formatKw(state.totalGenKw) +
+          " kW (peak drop -" + formatKw(cd.maxDropKw) + " kW).";
+      } else if (cd.runsCompleted > 0) {
+        hudNextDemand.textContent = cd.lastResultText;
+      } else if (upperCount > 0 && lowerCount > 0) {
+        hudNextDemand.textContent = "Panels spread across 2 lanes (" + upperCount + " upper, " + lowerCount + " lower) — press Run Cloud.";
+      } else {
+        hudNextDemand.textContent = "Place panels across upper (rows 1–2) & lower (rows 3–5) lanes, then press Run Cloud.";
+      }
+      markerNextDemand.classList.add("hidden");
+      if (btnToggleSchedule) btnToggleSchedule.classList.add("hidden");
+      if (hudSchedulePanel) hudSchedulePanel.classList.add("hidden");
+      if (btnCloudSweep) {
+        btnCloudSweep.classList.remove("hidden");
+        btnCloudSweep.disabled = cd.sweepActive || state.paused;
+        btnCloudSweep.textContent = cd.sweepActive
+          ? "Sweeping…"
+          : (cd.runsCompleted > 0 ? "Run Cloud Again" : "Run Cloud");
+      }
     } else if (practice) {
       hudNextDemand.textContent = "Free Build — fixed " + state.currentDemandKw + " kW baseline load, no timer or blackout.";
       markerNextDemand.classList.add("hidden");
       if (btnToggleSchedule) btnToggleSchedule.classList.add("hidden");
+      if (btnCloudSweep) btnCloudSweep.classList.add("hidden");
       if (hudSchedulePanel) hudSchedulePanel.classList.add("hidden");
     } else {
+      if (btnCloudSweep) btnCloudSweep.classList.add("hidden");
       if (btnToggleSchedule) btnToggleSchedule.classList.remove("hidden");
       syncScheduleVisibility();
       if (state.nextDemand) {
@@ -1639,6 +1777,24 @@
       } else {
         hudStatus.textContent = "Drill Step 3/3: Battery supporting " + drill.spikeDemand + " kW demand spike!";
       }
+    } else if (cloudDrillMode) {
+      const cd = state.cloudDrill;
+      const panels = state.equipment.filter(function (e) { return e.type === "panel"; });
+      const upperCount = panels.filter(function (p) { return p.row <= 1; }).length;
+      const lowerCount = panels.filter(function (p) { return p.row >= 2; }).length;
+      if (cd.sweepActive) {
+        hudStatus.classList.add("is-warning");
+        hudStatus.textContent = "Cloud Drill: Shadow crossing upper lane — compare output drop vs. baseline (" + formatKw(cd.baselineKw) + " kW).";
+      } else if (cd.runsCompleted > 0) {
+        hudStatus.textContent = cd.lastResultText + " — adjust layout & Run Cloud Again or Restart Drill.";
+      } else if (upperCount > 0 && lowerCount > 0) {
+        hudStatus.textContent = "Cloud Drill: 2-lane layout ready! Press Run Cloud to observe shadow impact.";
+      } else if (panels.length >= 2) {
+        hudStatus.classList.add("is-warning");
+        hudStatus.textContent = "Cloud Drill: Panels are in 1 lane — spread across upper & lower rows or test Run Cloud to see the drop.";
+      } else {
+        hudStatus.textContent = "Cloud Drill: Spread panels across upper & lower lanes, then press Run Cloud.";
+      }
     } else if (!state.demandMet && state.shortageReason) {
       hudStatus.classList.add("is-shortage");
       hudStatus.textContent = state.shortageReason;
@@ -1688,6 +1844,10 @@
       btnBatteryDrill.classList.toggle("hidden", !practice);
       btnBatteryDrill.textContent = drillMode ? "Free Build" : "Battery Drill";
     }
+    if (btnCloudDrill) {
+      btnCloudDrill.classList.toggle("hidden", !practice);
+      btnCloudDrill.textContent = cloudDrillMode ? "Free Build" : "Cloud Drill";
+    }
     if (btnMenu) {
       btnMenu.textContent = practice ? "Back to Menu" : "Menu";
     }
@@ -1697,7 +1857,7 @@
     btnStartShift.textContent = state.phase === "setup" ? "Start" : (state.phase === "running" ? "Running" : "Ended");
     if (btnFreeReset) {
       btnFreeReset.classList.toggle("hidden", !practice);
-      btnFreeReset.textContent = drillMode ? "Restart Drill" : "Reset Board";
+      btnFreeReset.textContent = (drillMode || cloudDrillMode) ? "Restart Drill" : "Reset Board";
     }
 
     const toolInfo = getToolInstruction();
@@ -3149,7 +3309,9 @@
     btnFreeReset.addEventListener("click", function () {
       if (state.paused) return;
       clearPendingTransition();
-      loadLevel(0, false, isDrillMode() ? "drill" : "freebuild");
+      if (isCloudDrillMode()) loadLevel(1, false, "cloud-drill");
+      else if (isDrillMode()) loadLevel(0, false, "drill");
+      else loadLevel(0, false, "freebuild");
     });
   }
 
@@ -3159,6 +3321,19 @@
       clearPendingTransition();
       loadLevel(0, false, isDrillMode() ? "freebuild" : "drill");
     });
+  }
+
+  if (btnCloudDrill) {
+    btnCloudDrill.addEventListener("click", function () {
+      if (state.paused) return;
+      clearPendingTransition();
+      if (isCloudDrillMode()) loadLevel(0, false, "freebuild");
+      else loadLevel(1, false, "cloud-drill");
+    });
+  }
+
+  if (btnCloudSweep) {
+    btnCloudSweep.addEventListener("click", startCloudDrillSweep);
   }
 
   if (btnToggleSchedule) {
